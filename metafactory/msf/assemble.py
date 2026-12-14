@@ -306,7 +306,7 @@ cd engine && uv sync          # once
 uv run factory serve          # http://127.0.0.1:{p.port}
 ```
 
-Then run **Configure** once (Runs → Give it work, or `uv run factory run configure`): it learns
+Then run **Configure** once (Pipelines → Configure, or `uv run factory run configure`): it learns
 the project's build and test commands and writes `knowledge/`.
 
 Other commands: `factory info`, `factory doctor`, `factory interactive <claude|codex|copilot|pi>`,

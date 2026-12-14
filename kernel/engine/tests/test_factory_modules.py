@@ -164,13 +164,13 @@ def test_step_check_becomes_a_retrying_gate(froot):
     team = TeamLibrary(Path(__file__).resolve().parent / "fixtures" / "library" / "teams").get("solo")
     spec = compose(team, proc)
     ids = [p.id for p in spec.phases]
-    assert ids[:2] == ["build", "build_check"]
+    assert ids[:2] == ["build", "build_gates"]
     gate = spec.phases[1]
     assert isinstance(gate, GatePhase) and gate.on_fail == "retry_previous" and gate.max_retries == 2
     assert Path(gate.args[0]) == froot / "gates" / "build_floor.py" and gate.run.endswith("gate_chain.py")
     loop = next(p for p in spec.phases if p.id == "fix_loop")
     body = loop.body
-    assert [p.id for p in body][:2] == ["fix", "fix_check"]
+    assert [p.id for p in body][:2] == ["fix", "fix_gates"]
     assert [Path(a).name for a in body[1].args] == ["a.py", "b.py"] and body[1].on_fail == "retry_previous"
 
 

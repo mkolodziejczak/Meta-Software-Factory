@@ -13,10 +13,12 @@ export function FactoriesPage() {
   const upgrade = useMutation({ mutationFn: (a: { path: string; prefer?: string }) => mf.upgrade(a.path, a.prefer), onSuccess: (j) => setJob(j.id) });
   const validate = useMutation({ mutationFn: (path: string) => mf.validate(path), onSuccess: (j) => setJob(j.id) });
   const retire = useMutation({ mutationFn: (path: string) => mf.retire(path), onSuccess: refresh });
+  const prune = useMutation({ mutationFn: mf.prune, onSuccess: refresh });
   return (
     <div className="mx-auto max-w-5xl px-6 py-6">
       <h1 className="text-[20px] font-semibold tracking-tight">Factories</h1>
       <p className="mb-4 text-ink-2">Every factory generated on this machine. <b>Upgrade</b> brings in the current kernel and modules (three-way merge with the factory's own changes); <b>Harvest</b> takes its local improvements back into the catalog.</p>
+      {q.data?.some((f) => !f.exists) && <button className="btn mb-3" onClick={() => prune.mutate()}>Forget missing factories</button>}
       {!q.data?.length && <div className="panel p-4 text-ink-3">None yet. Start with New factory.</div>}
       {q.data?.map((f) => <Row key={f.path} f={f} onUpgrade={(prefer) => upgrade.mutate({ path: f.path, prefer })} onValidate={() => validate.mutate(f.path)} onHarvest={() => setHarvestOf(f.path)} onRetire={() => { if (confirm(`Delete ${f.path} and forget it? This cannot be undone.`)) retire.mutate(f.path); }} />)}
       {job && <div className="mt-3"><JobLog id={job} onDone={refresh} /></div>}

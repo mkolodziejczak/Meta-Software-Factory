@@ -44,6 +44,7 @@ export const mf = {
   upgrade: (path: string, prefer?: string) => api.module<Job>(M, "/factories/upgrade", json({ path, prefer: prefer ?? null })),
   harvest: (path: string) => api.module<{ changes: HarvestChange[]; summary: Record<string, number>; error?: string }>(M, "/factories/harvest", json({ path })),
   harvestApply: (path: string, files: string[]) => api.module<Job>(M, "/factories/harvest/apply", json({ path, files })),
+  prune: () => api.module<{ forgotten: string[] }>(M, "/factories/prune", json({})),
   retire: (path: string) => api.module<{ retired: string }>(M, "/factories/retire", json({ path })),
   validate: (path: string) => api.module<Job>(M, "/factories/validate", json({ path })),
   kernel: () => api.module<{ version: string; hash: string; path: string; upstream: string }>(M, "/kernel"),

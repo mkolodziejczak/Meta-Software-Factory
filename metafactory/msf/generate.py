@@ -68,6 +68,16 @@ def forget(path: Path) -> bool:
     return len(keep) != len(items)
 
 
+def prune() -> list[str]:
+    """Forget registry entries whose factory folder no longer exists."""
+    items = registry()
+    keep = [r for r in items if (Path(r["path"]) / "factory.lock").exists()]
+    gone = [r["path"] for r in items if r not in keep]
+    if gone:
+        registry_path().write_text(json.dumps(keep, indent=1), encoding="utf-8")
+    return gone
+
+
 def generate(
     profile: Profile,
     out: Path,
@@ -112,7 +122,9 @@ def remove(path: Path) -> None:
     path = path.resolve()
     if not (path / "factory.lock").exists():
         raise ValueError(f"{path} is not a generated factory (no factory.lock)")
-    shutil.rmtree(path)
+    from msf.lifecycle import rmtree  # noqa: PLC0415 — the factory's own .git has read-only objects
+
+    rmtree(path)
     forget(path)
 
 

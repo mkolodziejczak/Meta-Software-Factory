@@ -90,7 +90,11 @@ def cmd_validate(args) -> int:
 
 
 def cmd_list(args) -> int:
-    from msf.generate import registry  # noqa: PLC0415
+    from msf.generate import prune, registry  # noqa: PLC0415
+
+    if args.prune:
+        for p in prune():
+            print(f"forgot {p}", file=sys.stderr)
 
     items = registry()
     if args.json:
@@ -194,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
 
     ls = sub.add_parser("list", help="factories generated on this machine")
     ls.add_argument("--json", action="store_true")
+    ls.add_argument("--prune", action="store_true", help="forget factories whose folder no longer exists")
     ls.set_defaults(fn=cmd_list)
 
     rt = sub.add_parser("retire", help="delete a generated factory and forget it")

@@ -229,8 +229,9 @@ def privacy_selftest() -> tuple[bool, str]:
 
 def interactive_dry_run(factory_dir: Path, clis: list[str]) -> tuple[bool, str]:
     problems = []
+    scratch = Path(tempfile.mkdtemp(prefix="msf-render-"))  # the project's own folders may not exist yet
     for cli in clis:
-        proc = factory_cli(factory_dir, "interactive", cli, "--dry-run")
+        proc = factory_cli(factory_dir, "interactive", cli, "--dry-run", "--workspace", str(scratch))
         if proc.returncode != 0:
             problems.append(f"{cli}: {(proc.stderr or proc.stdout).strip()[-500:]}")
     if not clis:

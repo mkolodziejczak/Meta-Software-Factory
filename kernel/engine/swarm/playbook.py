@@ -575,7 +575,7 @@ def check_phases(s: Step) -> list[Any]:
     chain = Path(__file__).with_name("gate_chain.py")
     label = "Check: " + ", ".join(Path(p).stem.replace("_", " ") for p in paths)
     return [GatePhase(
-        id=f"{s.id}_check", label=label, run=str(chain), args=paths,
+        id=f"{s.id}_gates", label=label, run=str(chain), args=paths,
         interpreter=[sys.executable], on_fail="retry_previous", max_retries=s.check_retries,
     )]
 

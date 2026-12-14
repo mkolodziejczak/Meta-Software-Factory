@@ -88,8 +88,11 @@ def detect(folder: Path) -> dict[str, Any]:
     folder = folder.resolve()
     if not folder.is_dir():
         raise HTTPException(422, f"not a folder: {folder}")
-    repos = [c for c in sorted(folder.iterdir()) if c.is_dir() and (c / ".git").exists()]
-    roots = repos or [folder]
+    if (folder / ".git").exists():
+        roots = [folder]  # the folder is itself the repository
+    else:
+        repos = [c for c in sorted(folder.iterdir()) if c.is_dir() and not c.name.startswith(".") and c.name not in skip and (c / ".git").exists()]
+        roots = repos or [folder]
     workspaces = []
     for r in roots:
         stacks, shapes = scan(r)
@@ -272,6 +275,10 @@ def register(ctx) -> None:
         return [{k: v for k, v in j.items() if k != "log"} for j in _jobs.values()]
 
     # ---- factories ------------------------------------------------------------
+    @r.post("/factories/prune")
+    def prune() -> dict[str, Any]:
+        return {"forgotten": msf().generate.prune()}
+
     @r.get("/factories")
     def factories() -> list[dict[str, Any]]:
         m = msf()

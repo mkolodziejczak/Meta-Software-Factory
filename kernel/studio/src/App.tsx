@@ -1,7 +1,7 @@
 import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, BookmarkCheck, Boxes, Inbox as InboxIcon, ListOrdered, ListTodo, MessageSquare, Radio, Settings as SettingsIcon, Sparkles, Users } from "lucide-react";
+import { Activity, BookmarkCheck, Boxes, Inbox as InboxIcon, ListOrdered, ListTodo, MessageSquare, Radio, Settings as SettingsIcon, Sparkles, Users, Workflow } from "lucide-react";
 import clsx from "clsx";
 import { api } from "./lib/api";
 import TeamsPage from "./pages/Teams";
@@ -16,6 +16,7 @@ import RunMonitor from "./pages/RunMonitor";
 import ChatPage from "./pages/Chat";
 import RecipesPage from "./pages/Recipes";
 import SettingsPage from "./pages/Settings";
+import { PipelineLaunchPage, PipelinesPage } from "./pages/Pipelines";
 import { collect, useFeatures } from "./modules/registry";
 
 export default function App() {
@@ -49,6 +50,7 @@ export default function App() {
           {mainNav.filter((n) => (n.order ?? 100) < 10).map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
           <Item to="/" icon={<Users size={15} />} label="Teams" exact />
           <Item to="/processes" icon={<ListOrdered size={15} />} label="Processes" />
+          <Item to="/pipelines" icon={<Workflow size={15} />} label="Pipelines" />
           {has("chat") && <Item to="/chat" icon={<MessageSquare size={15} />} label="Threads" />}
           {has("recipes") && <Item to="/recipes" icon={<BookmarkCheck size={15} />} label="Recipes" />}
           <Item to="/runs" icon={<Activity size={15} />} label="Runs" badge={active ? String(active) : undefined} />
@@ -82,6 +84,8 @@ export default function App() {
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/runs/:id" element={<RunMonitor />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/pipelines" element={<PipelinesPage />} />
+          <Route path="/pipelines/:id" element={<PipelineLaunchPage />} />
           {routes.map((r) => <Route key={r.path} path={r.path} element={<r.component />} />)}
         </Routes>
         </ErrorBoundary>
