@@ -1,105 +1,79 @@
-import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+// Two apps, one design system: the factory app (a project's factory) and the metafactory app
+// (which designs and generates factories). The server's factory kind decides which one runs.
+
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { useQuery } from "@tanstack/react-query";
-import { Activity, BookmarkCheck, Boxes, Inbox as InboxIcon, ListOrdered, ListTodo, MessageSquare, Radio, Settings as SettingsIcon, Sparkles, Users, Workflow } from "lucide-react";
-import clsx from "clsx";
-import { api } from "./lib/api";
-import TeamsPage from "./pages/Teams";
-import TeamEditor from "./pages/TeamEditor";
-import ProcessesPage from "./pages/Processes";
-import ProcessEditor from "./pages/ProcessEditor";
-import LaunchPage from "./pages/Launch";
-import InboxPage from "./pages/Inbox";
-import BacklogPage from "./pages/Backlog";
-import RunsPage from "./pages/Runs";
-import RunMonitor from "./pages/RunMonitor";
-import ChatPage from "./pages/Chat";
-import RecipesPage from "./pages/Recipes";
-import SettingsPage from "./pages/Settings";
-import { PipelineLaunchPage, PipelinesPage } from "./pages/Pipelines";
-import { collect, useFeatures } from "./modules/registry";
+import { AppShell } from "./shell/AppShell";
+import { collect, useSystem } from "./modules/registry";
+import { ToastProvider, Loading, Page } from "./ds";
+import Home from "./factory/Home";
+import Work from "./factory/Work";
+import NewWork from "./factory/NewWork";
+import RunPage from "./factory/RunPage";
+import Inbox from "./factory/Inbox";
+import Ask from "./factory/Ask";
+import Activity from "./factory/Activity";
+import Quality from "./factory/Quality";
+import Spend from "./factory/Spend";
+import Schedules from "./factory/Schedules";
+import Project from "./factory/Project";
+import FactoryHome from "./factory/config/FactoryHome";
+import Workflows from "./factory/config/Workflows";
+import Roles from "./factory/config/Roles";
+import Rules from "./factory/config/Rules";
+import CodingAgents from "./factory/config/CodingAgents";
+import Modules from "./factory/config/Modules";
+import Privacy from "./factory/config/Privacy";
+import Settings from "./factory/config/Settings";
+import StandingAgents from "./factory/config/StandingAgents";
+import Backlog from "./factory/Backlog";
 
 export default function App() {
-  const sys = useQuery({ queryKey: ["system"], queryFn: api.system, refetchInterval: 10000 });
-  const nav = useNavigate();
-  const location = useLocation();
-  const active = sys.data?.scheduler.active.length ?? 0;
-  const needsYou = sys.data?.inbox?.needs_you ?? 0;
-  const unread = sys.data?.inbox?.unread ?? 0;
-  const queued = sys.data?.scheduler.queued.length ?? 0;
-  const has = useFeatures();
-  const name = sys.data?.factory?.name ?? "Factory";
-  const navItems = collect("nav");
-  const mainNav = navItems.filter((n) => (n.section ?? "main") === "main").sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
-  const bottomNav = navItems.filter((n) => n.section === "bottom");
-  const shell = collect("shell");
-  const routes = collect("routes");
+  const sys = useSystem();
+  const loc = useLocation();
+  const kind = sys.data?.factory?.kind ?? (sys.isError ? "factory" : null);
+  const moduleRoutes = collect("routes");
+  const appNav = collect("nav").filter((n) => n.group === "app").sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
+  if (!kind) return <div className="p-10"><Loading rows={3} /></div>;
+  const metaHome = kind === "metafactory" && appNav[0]?.to;
   return (
-    <div className="flex h-full">
-      <aside className="flex w-[220px] shrink-0 flex-col border-r border-line bg-panel">
-        <div className="flex h-12 items-center gap-2 px-4 text-[13px] font-semibold tracking-tight">
-          <Boxes size={16} className="text-accent" /> <span className="truncate" title={sys.data?.factory?.description || name}>{name}</span>
-        </div>
-        <div className="px-3 pb-3">
-          <button className="btn btn-primary w-full justify-center py-2 text-[13px]" onClick={() => nav("/launch?start=1")}>
-            <Sparkles size={14} /> Give it work
-          </button>
-          <div className="mt-1 px-1 text-[10.5px] text-ink-3">Describe the work; the lead organises it.</div>
-        </div>
-        <nav className="flex flex-col gap-0.5 px-2">
-          {mainNav.filter((n) => (n.order ?? 100) < 10).map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
-          <Item to="/" icon={<Users size={15} />} label="Teams" exact />
-          <Item to="/processes" icon={<ListOrdered size={15} />} label="Processes" />
-          <Item to="/pipelines" icon={<Workflow size={15} />} label="Pipelines" />
-          {has("chat") && <Item to="/chat" icon={<MessageSquare size={15} />} label="Threads" />}
-          {has("recipes") && <Item to="/recipes" icon={<BookmarkCheck size={15} />} label="Recipes" />}
-          <Item to="/runs" icon={<Activity size={15} />} label="Runs" badge={active ? String(active) : undefined} />
-          {has("backlog") && <Item to="/backlog" icon={<ListTodo size={15} />} label="Backlog" />}
-          <Item to="/inbox" icon={<InboxIcon size={15} />} label="Inbox" badge={needsYou ? String(needsYou) : unread ? String(unread) : undefined} />
-          {mainNav.filter((n) => (n.order ?? 100) >= 10).map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
-        </nav>
-        <nav className="mt-auto px-2 pb-1">
-          {bottomNav.map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
-          <Item to="/settings" icon={<SettingsIcon size={15} />} label="Settings" />
-        </nav>
-        <div className="space-y-1 border-t border-line px-4 py-3 text-[11px] text-ink-3">
-          <div className="flex items-center gap-1.5"><Radio size={11} className={clsx(active ? "text-run" : "text-ink-3")} /> {active} active · {queued} queued · cap {sys.data?.scheduler.max_concurrent ?? "–"}</div>
-          {sys.data?.api_key_present && <div className="text-warn">API key in environment</div>}
-          <div className="mono truncate">{sys.data?.claude_version ?? (sys.isError ? "server offline" : "…")}</div>
-        </div>
-      </aside>
-      <main className="min-h-0 min-w-0 flex-1">
-        <ErrorBoundary resetKey={location.pathname}>
-        <Routes>
-          <Route path="/" element={<TeamsPage />} />
-          <Route path="/agents" element={<TeamsPage tab="agents" />} />
-          <Route path="/teams/:id" element={<TeamEditor />} />
-          <Route path="/processes" element={<ProcessesPage />} />
-          <Route path="/processes/:id" element={<ProcessEditor />} />
-          <Route path="/launch" element={<LaunchPage />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/recipes" element={<RecipesPage />} />
-          <Route path="/inbox" element={<InboxPage />} />
-          <Route path="/backlog" element={<BacklogPage />} />
-          <Route path="/runs" element={<RunsPage />} />
-          <Route path="/runs/:id" element={<RunMonitor />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/pipelines" element={<PipelinesPage />} />
-          <Route path="/pipelines/:id" element={<PipelineLaunchPage />} />
-          {routes.map((r) => <Route key={r.path} path={r.path} element={<r.component />} />)}
-        </Routes>
+    <ToastProvider>
+      <AppShell kind={kind}>
+        <ErrorBoundary resetKey={loc.pathname}>
+          <Routes>
+            <Route path="/" element={metaHome ? <Navigate to={metaHome} replace /> : <Home />} />
+            <Route path="/work" element={<Work />} />
+            <Route path="/work/new" element={<NewWork />} />
+            <Route path="/work/:id" element={<RunPage />} />
+            <Route path="/inbox" element={<Inbox />} />
+            <Route path="/ask" element={<Ask />} />
+            <Route path="/ask/:id" element={<Ask />} />
+            <Route path="/activity" element={<Activity />} />
+            <Route path="/quality" element={<Quality />} />
+            <Route path="/spend" element={<Spend />} />
+            <Route path="/schedules" element={<Schedules />} />
+            <Route path="/project" element={<Project />} />
+            <Route path="/project/:doc" element={<Project />} />
+            <Route path="/factory" element={<FactoryHome />} />
+            <Route path="/factory/workflows" element={<Workflows />} />
+            <Route path="/factory/workflows/:id" element={<Workflows />} />
+            <Route path="/factory/roles" element={<Roles />} />
+            <Route path="/factory/roles/:id" element={<Roles />} />
+            <Route path="/factory/rules" element={<Rules />} />
+            <Route path="/factory/rules/:name" element={<Rules />} />
+            <Route path="/factory/agents" element={<CodingAgents />} />
+            <Route path="/factory/modules" element={<Modules />} />
+            <Route path="/factory/modules/:id" element={<Modules />} />
+            <Route path="/factory/privacy" element={<Privacy />} />
+            <Route path="/factory/settings" element={<Settings />} />
+            <Route path="/factory/standing-agents" element={<StandingAgents />} />
+            <Route path="/factory/standing-agents/:id" element={<StandingAgents />} />
+            <Route path="/backlog" element={<Backlog />} />
+            {moduleRoutes.map((r) => <Route key={r.path} path={r.path} element={<r.component />} />)}
+            <Route path="*" element={<Page><h1 className="text-[20px] font-[650]">This page does not exist</h1><p className="mt-2 text-ink-2">Pick a section on the left.</p></Page>} />
+          </Routes>
         </ErrorBoundary>
-      </main>
-      {shell.map((C, i) => <C key={i} />)}
-    </div>
-  );
-}
-
-function Item({ to, icon, label, exact, badge }: { to: string; icon: React.ReactNode; label: string; exact?: boolean; badge?: string }) {
-  return (
-    <NavLink to={to} end={exact} className={({ isActive }) => clsx("flex items-center gap-2.5 rounded px-3 py-2 text-[13px]", isActive ? "bg-panel-2 text-ink" : "text-ink-2 hover:bg-panel-2/60 hover:text-ink")}>
-      {icon} {label}
-      {badge && <span className="ml-auto rounded-full bg-run/20 px-1.5 text-[10.5px] text-run">{badge}</span>}
-    </NavLink>
+      </AppShell>
+    </ToastProvider>
   );
 }

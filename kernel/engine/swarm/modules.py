@@ -149,7 +149,19 @@ REGISTRY = Registry()
 
 
 def modules_dir() -> Path:
-    return factory.root() / "modules"
+    """<factory>/modules, or FACTORY_MODULES_DIR (development: run a factory's data with the
+    catalog's current module code)."""
+    import os  # noqa: PLC0415
+
+    env = os.getenv("FACTORY_MODULES_DIR")
+    return Path(env) if env else factory.root() / "modules"
+
+
+def _only() -> set[str] | None:
+    import os  # noqa: PLC0415
+
+    raw = os.getenv("FACTORY_MODULES_ONLY", "").strip()
+    return {m.strip() for m in raw.split(",") if m.strip()} or None
 
 
 def _import_engine(mid: str, folder: Path) -> Any:
@@ -177,6 +189,9 @@ def load(*, force: bool = False) -> Registry:
     base = modules_dir()
     listed = [m.id for m in factory.config().modules]
     present = sorted(p.name for p in base.iterdir() if (p / "module.yaml").exists()) if base.is_dir() else []
+    only = _only()
+    if only is not None:
+        present = [m for m in present if m in only]
     order = [m for m in listed if m in present] + [m for m in present if m not in listed]
     for mid in order:
         folder = base / mid

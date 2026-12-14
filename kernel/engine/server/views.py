@@ -94,6 +94,9 @@ def _excerpt(md: str | None, n: int = 260) -> str:
         return ""
     lines = [ln.strip() for ln in md.splitlines() if ln.strip() and not ln.strip().startswith(("#", "---", "|", "```"))]
     text = " ".join(lines)
+    # Plain text for a one-paragraph preview: no Markdown emphasis, code ticks or link syntax.
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"(\*\*|__|\*|`)", "", text)
     return text[:n] + ("…" if len(text) > n else "")
 
 
@@ -117,13 +120,27 @@ def _changes_summary(st: dict[str, Any]) -> dict[str, Any] | None:
     return s
 
 
+_names: dict[str, str] = {}
+
+
+def _pipeline_name(harness_id: str | None) -> str | None:
+    if not harness_id or "__" in harness_id:
+        return None
+    if harness_id not in _names:
+        try:
+            _names[harness_id] = _app().library.get(harness_id).spec.name
+        except Exception:  # noqa: BLE001
+            _names[harness_id] = ""
+    return _names[harness_id] or None
+
+
 def _work_item(st: dict[str, Any], *, with_changes: bool = False) -> dict[str, Any]:
     inputs = st.get("inputs") or {}
     task = inputs.get("task")
     if isinstance(task, list):
         task = ", ".join(str(t) for t in task)
     item = {
-        "run_id": st["run_id"], "title": st.get("title") or (str(task or "")[:90]) or st["run_id"], "status": st.get("status"),
+        "run_id": st["run_id"], "title": st.get("title") or (str(task or "")[:90]) or _pipeline_name(st.get("harness_id")) or st["run_id"], "status": st.get("status"),
         "workflow": insights.workflow_of(st), "team_id": st.get("team_id"), "process_id": st.get("process_id"), "harness_id": st.get("harness_id"),
         "created_at": st.get("created_at"), "started_at": st.get("started_at"), "finished_at": st.get("finished_at"), "duration_s": _duration(st),
         "cost_usd": st.get("total_cost_usd", 0), "tokens": (st.get("total_input_tokens") or 0) + (st.get("total_output_tokens") or 0),

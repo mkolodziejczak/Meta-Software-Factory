@@ -654,7 +654,7 @@ export interface InboxPayload {
   needs_you: number;
 }
 
-async function req<T>(url: string, init?: RequestInit): Promise<T> {
+export async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
   if (!res.ok) {
     let detail: unknown = await res.text();
