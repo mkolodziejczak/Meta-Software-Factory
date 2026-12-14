@@ -1,0 +1,58 @@
+id: tdd
+name: Test-first (TDD)
+description: Understand → plan → write behavioural tests that fail for the right reason → implement until
+  they pass, untouched → adversarial review and fix → hand off. The tests are the contract.
+icon: 🧪
+color: '#c2410c'
+tags:
+- software
+- tdd
+steps:
+- id: setup
+  title: Understand and set up
+  instructions: Build every part of the workspace and confirm it compiles. Find the real test setup and
+    make sure the suite runs; record what passes and fails right now so later regressions are visible.
+    Read the spec in full. If the workspace is empty, scaffold a minimal compiling skeleton first.
+  done_when: The build passes, the test suite runs, and you can state the baseline.
+- id: plan
+  title: Plan the implementation
+  instructions: Have the architect write the implementation plan against this codebase. Read it critically;
+    send it back if it dodges a decision.
+  done_when: A plan exists that names files, data model, interfaces and every open decision, decided.
+  assign: architect
+- id: tests
+  title: Design the tests
+  instructions: 'Have the test designer write the behavioural suite and the task breakdown. Run the new
+    tests yourself: each must fail for the right reason. From here on the tests are frozen.'
+  done_when: Every task has tests that are red for the right reason; nothing is vacuous.
+  assign: test designer
+- id: implement
+  title: Implement task by task
+  instructions: For each task, spawn an implementer. Independent tasks may run in parallel if they touch
+    different files; otherwise sequence them. After each, rebuild and run the full suite yourself; a new
+    failure goes straight back to that implementer. Keep the board current.
+  done_when: The build is green and every test written in the tests step passes, unmodified.
+  assign: implementer
+- id: review
+  title: Review and fix
+  instructions: Have the reviewer attack the build against the spec. For each finding, spawn an implementer
+    to fix it, then re-run the suite. Repeat review then fix until the reviewer passes the build or you
+    judge the remaining items must go to a human — say which and why.
+  done_when: The reviewer passes the build, or the open findings are listed for a human with reasons.
+  assign: reviewer
+- id: report
+  title: Hand off
+  instructions: 'Write the report for the engineer who now owns this: what was built (with paths), how
+    it was verified, what is NOT done, known risks, and what needs a person. Truthful over flattering.'
+  done_when: The report is written and every claim in it is one you checked yourself.
+rules:
+- The tests written in the tests step are the specification. Nobody edits, weakens, skips or deletes them
+  to make code pass.
+- A passing test against a stub is not done. Build the behaviour the test observes.
+- Pre-existing failures recorded at setup are not regressions; new failures are, and they are fixed before
+  moving on.
+- Every role reports what it ran, not just what it changed.
+verification: Rebuild from clean, run the complete suite, and exercise the main flows of the running system
+  yourself before the final report.
+memory: conversation
+default_team: software

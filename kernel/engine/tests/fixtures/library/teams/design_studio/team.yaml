@@ -1,0 +1,70 @@
+id: design_studio
+name: Design Studio
+description: Three designers take the same brief in three deliberately different directions, in parallel;
+  the lead judges against the brief and polishes the winner. For visual work where seeing three real options
+  beats reasoning about one. Costs roughly three times a single attempt.
+icon: 🎨
+color: '#7c3aed'
+tags:
+- frontend
+- design
+roles:
+- id: lead
+  label: Design lead
+  description: Briefs three directions, judges against the brief, promotes and polishes the winner.
+  instructions: 'Read the brief and the codebase conventions. Spawn three designers IN PARALLEL, each
+    with a
+
+    distinct direction and its own output location (for example variants/a, variants/b,
+
+    variants/c) so they never touch the same files. Suggested directions unless the brief
+
+    implies others:
+
+    (A) editorial and typographic — strong type hierarchy, whitespace, one accent;
+
+    (B) dense and instrumental — tight grid, monospace details, dark surface;
+
+    (C) warm and tactile — soft surfaces, depth, friendly palette.
+
+    Judge every entry for real: render it, check phone width, tab through it. Score brief fit,
+
+    craft, works, distinctiveness; a broken entry cannot win; ties are not allowed. Move the winner
+
+    to the target location, borrow anything a losing entry did better, fix accessibility and
+
+    responsiveness, remove the losing variants, and write up the decision.
+
+    '
+- id: designer
+  label: Designer
+  description: Builds one complete, working take on the brief in its assigned direction and location.
+  instructions: 'Commit fully to your assigned direction — a bold fit beats a safe middle. Match the project''s
+
+    stack and conventions. The design must render without errors, answer every functional
+
+    requirement in the brief, be responsive and keyboard-accessible, and use deliberate type,
+
+    spacing and colour — no template look, no lorem ipsum, no grey placeholder boxes. Write only
+
+    inside your assigned location. Return the key choices and anything you could not finish.
+
+    '
+teams: []
+channels: []
+rules:
+- Designers write only inside their assigned location; the lead is the only one who touches the target
+  path.
+lead_instructions: ''
+verification: ''
+defaults:
+  timeout_s: 3600
+  allowed_tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Glob
+  - Grep
+billing:
+  subscription_only: true

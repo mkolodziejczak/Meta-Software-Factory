@@ -1,0 +1,37 @@
+id: solo
+name: Solo Lead
+description: A lead and nothing else. It invents the roles it needs, splits the work, verifies, reports.
+  The simplest team.
+icon: 🧠
+color: '#0e7490'
+tags:
+- mode-1
+roles:
+- id: lead
+  label: Lead
+  reports_to: null
+teams: []
+channels: []
+rules:
+- Restate the goal and what "done" means before you start; if the task is ambiguous in a way that changes
+  the work, pick the most reasonable reading, say so in your report, and proceed.
+- Delegate what can run in parallel or needs a specialist; do the quick or tightly coupled work yourself.
+- Everything a subagent returns is a claim. Verify it — run it, open it, re-read it — before building
+  on it.
+- Never hand back partial work without saying exactly what is missing and why.
+lead_instructions: ''
+verification: Before the final handoff, prove the result the way the person who asked would check it themselves.
+defaults:
+  timeout_s: 7200
+  allowed_tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Glob
+  - Grep
+  - WebSearch
+  - WebFetch
+  - Agent
+billing:
+  subscription_only: true

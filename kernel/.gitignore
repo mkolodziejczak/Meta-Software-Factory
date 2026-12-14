@@ -1,0 +1,25 @@
+runs/
+!runs/.gitkeep
+engine/.venv/
+engine/**/__pycache__/
+engine/.pytest_cache/
+studio/node_modules/
+studio/dist/
+*.tmp
+.env
+
+# Personal standing agents (their briefs, memory and connector configs) stay local.
+agents/*
+!agents/.gitkeep
+!agents/example_assistant/
+# ...and the personal teams, processes and recipes built on them.
+teams/business_office/
+teams/opportunities_team/
+processes/business_update/
+processes/morning_briefing/
+processes/opportunity_scan/
+processes/project_review/
+recipes/business_update.yaml
+recipes/morning_briefing.yaml
+recipes/opportunity_scan.yaml
+recipes/project_review.yaml

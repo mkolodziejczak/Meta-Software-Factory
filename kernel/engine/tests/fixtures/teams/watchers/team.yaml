@@ -1,0 +1,12 @@
+id: watchers
+name: Watchers
+description: A read-only standing agent leads; a one-use researcher works for it.
+roles:
+- id: lead
+  ref: assistant
+- id: researcher
+  label: Researcher
+  description: Looks things up for the lead.
+  instructions: Find the facts the lead asks for, with sources.
+  tools: [Read, Glob, Grep, Write, WebSearch, WebFetch]
+  reports_to: lead

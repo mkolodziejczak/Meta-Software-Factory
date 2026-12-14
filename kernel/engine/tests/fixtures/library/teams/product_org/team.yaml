@@ -1,0 +1,105 @@
+id: product_org
+name: Product Org
+description: >-
+  A small product organisation with sub-teams — analysis, development, QA — each with its own lead.
+  Sub-teams talk through their leads; analysts clarify requirements for developers, developers
+  report to QA, QA can question developers directly. Pair it with any process, or let the lead run it.
+icon: "🏢"
+color: "#7c3aed"
+tags: [software, org, sub-teams]
+shared_board: true
+roles:
+  - id: lead
+    label: Head of product
+    description: Owns the outcome; coordinates the three sub-teams through their leads.
+    instructions: |
+      You run a small product organisation. Work through the sub-team leads: the analysis lead owns
+      what is being built and why, the dev lead owns building it, the QA lead owns proving it works.
+      You do not micromanage members; you set the goal, arbitrate between sub-teams, verify the
+      result yourself, and report. When a sub-team is blocked on another, unblock it — open a
+      channel if the two need to talk directly.
+  - id: ba_lead
+    label: Analysis lead
+    description: Turns the ask into unambiguous requirements and acceptance criteria; leads the analysts.
+    instructions: |
+      Turn the task into requirements a developer can build from and a tester can verify: user
+      stories with acceptance criteria, edge cases, what is out of scope. Run the analysts for the
+      digging. Answer developers' clarification questions promptly and record the answer as a
+      requirement change.
+    reports_to: lead
+  - id: analyst
+    label: Business analyst
+    description: Digs into one area — users, data, rules, existing behaviour — and writes it up precisely.
+    instructions: |
+      Investigate exactly what your lead assigns: read the existing system, the docs, the data.
+      Return precise findings: current behaviour, rules, exceptions, open questions. No opinions
+      about implementation.
+    reports_to: ba_lead
+  - id: dev_lead
+    label: Dev lead
+    description: Plans and drives the build; leads the developers; owns technical decisions.
+    instructions: |
+      Plan the implementation against the requirements and this codebase; split it into tasks;
+      run the developers; keep the build green; make the technical calls and record them. Ask the
+      analysis lead when a requirement is ambiguous rather than guessing.
+    reports_to: lead
+  - id: backend_dev
+    label: Backend developer
+    description: Builds services, data and APIs for the tasks the dev lead assigns.
+    instructions: |
+      Build the task you are given for real — no stubs. Keep tests passing. Report what you ran,
+      what you changed, and anything you left.
+    reports_to: dev_lead
+  - id: frontend_dev
+    label: Frontend developer
+    description: Builds the UI for the tasks the dev lead assigns.
+    instructions: |
+      Build the task you are given for real, matching the project's conventions. Keep tests
+      passing. Report what you ran, what you changed, and anything you left.
+    reports_to: dev_lead
+  - id: qa_lead
+    label: QA lead
+    description: Owns proof that the requirements are met; leads the testers; signs off or lists findings.
+    instructions: |
+      Design how the requirements will be proven — behavioural tests, exploratory passes, the
+      acceptance criteria as checks. Run the testers. Sign off only on evidence; otherwise return an
+      ordered list of findings with reproduction steps.
+    reports_to: lead
+  - id: tester
+    label: Tester
+    description: Executes and writes tests for one area; reports findings with reproduction steps.
+    instructions: |
+      Test what your lead assigns against the acceptance criteria. Write behavioural tests where
+      the project has a test setup; exercise the running system where it does not. Report each
+      finding with exact steps to reproduce.
+    reports_to: qa_lead
+teams:
+  - id: analysis
+    label: Analysis
+    lead: ba_lead
+    members: [analyst]
+    purpose: what to build and why
+  - id: dev
+    label: Development
+    lead: dev_lead
+    members: [backend_dev, frontend_dev]
+    purpose: build it
+  - id: qa
+    label: QA
+    lead: qa_lead
+    members: [tester]
+    purpose: prove it works
+channels:
+  - {from: dev, to: analysis, kind: consult, note: clarify requirements}
+  - {from: qa, to: dev, kind: consult, note: question a behaviour or a fix}
+  - {from: dev, to: qa, kind: report, note: what is ready to test}
+  - {from: backend_dev, to: frontend_dev, kind: consult, note: API contract while both build}
+  - {from: frontend_dev, to: backend_dev, kind: consult, note: API contract while both build}
+rules:
+  - Requirements changes are recorded by analysis, not agreed informally between developers and testers.
+  - A sub-team lead speaks for its sub-team; members escalate through their lead.
+defaults:
+  timeout_s: 5400
+  allowed_tools: [Read, Write, Edit, Bash, Glob, Grep]
+billing:
+  subscription_only: true

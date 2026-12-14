@@ -1,0 +1,68 @@
+id: trip_planning
+name: Trip Planning
+description: 'Plans a trip end to end — dates, route, stays, budget, packing — and consults the traveller''s
+  assistant for the facts only it knows: when the traveller is free, what they prefer, what they have already
+  committed to. Consult only: the assistant answers, it never books or blocks anything on the planner''s behalf.'
+icon: 🧳
+color: '#b45309'
+tags:
+- personal
+- uses-assistant
+roles:
+- id: lead
+  label: Trip planner
+  description: Turns a trip idea into a concrete, costed plan the traveller can act on.
+  instructions: 'Plan the trip described in the task. Before you research anything, get the facts only
+    the
+
+    assistant has: the traveller''s free windows, hard constraints, standing preferences (airline,
+
+    hotel style, budget band, dietary), and anything already committed that overlaps. Ask precise
+
+    questions; quote the answers in your plan. Then research options, compare, and produce a plan
+
+    with dates, route, stays, rough budget, booking links, and a packing list. Mark clearly what
+
+    needs the traveller''s decision. You do not book anything and you do not ask the assistant to.
+
+    '
+- id: assistant
+  ref: example_assistant
+- id: researcher
+  label: Destination researcher
+  description: Researches one destination, route or stay option with current prices and sources.
+  instructions: 'Research exactly what you are asked — one destination, route, or accommodation option.
+    Return
+
+    current prices with dates, sources you can link, opening hours or seasonality that matter, and
+
+    a one-line verdict. No padding.
+
+    '
+teams: []
+channels:
+- from: lead
+  to: assistant
+  kind: consult
+  note: facts about availability, preferences and commitments
+rules:
+- Facts about the traveller come from the assistant, not from assumptions. If the assistant does not know,
+  say so in the plan.
+- Every price carries a date and a source.
+- Nothing gets booked, blocked or sent. The plan is a proposal.
+lead_instructions: ''
+verification: ''
+shared_board: false   # strict: the planner's roles speak only through declared channels
+defaults:
+  timeout_s: 3600
+  allowed_tools:
+  - Read
+  - Write
+  - Edit
+  - Glob
+  - Grep
+  - Bash
+  - WebSearch
+  - WebFetch
+billing:
+  subscription_only: true

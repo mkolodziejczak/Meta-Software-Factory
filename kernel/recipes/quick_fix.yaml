@@ -1,0 +1,9 @@
+id: quick_fix
+name: Quick fix
+description: A solo lead on a codebase — describe the bug or the small change, it figures out the rest.
+icon: "🩹"
+team_id: solo
+task: ""
+task_prompt: "What needs fixing or changing? Paste the error, the request, or the spec."
+workspace: ""
+pinned: true

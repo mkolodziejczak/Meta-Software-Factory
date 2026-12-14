@@ -1,0 +1,305 @@
+id: builder
+name: Builder
+version: 1
+description: >-
+  Documentation in, a real, behaviourally-tested implementation out. Setup (or scaffold on a
+  greenfield workspace) → deterministic build floor → architect's plan → behavioural test design →
+  one implementer per task behind a regression floor → completion → post-implementation mobile/web
+  test designers → adversarial review↔fix loop with coverage gating → cold smoke → final handoff report.
+icon: "🏗️"
+color: "#c2410c"
+tags: [software, build, tdd]
+notes: |
+  Port of Builder-Harness (harness/Builder-Harness/.claude). The intelligence is in the agent
+  briefs under agents/; the gates under gates/ are the thin deterministic floors — they never judge
+  whether a feature is *correct*, only whether it builds, whether anything NEW broke against the
+  baseline, and whether the coverage ledger is honest.
+
+inputs:
+  - name: docs_path
+    kind: path
+    label: Documentation
+    help: A spec file, or a directory of documentation the build is derived from.
+    required: true
+
+defaults:
+  model: claude-opus-4-8
+  timeout_s: 5400
+  allowed_tools: [Read, Write, Edit, Bash, Glob, Grep]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  setup_agent:
+    id: setup_agent
+    brief: agents/setup_agent.md
+    label: Setup
+    description: Builds every repo, stands up the real test substrate, records the baseline, maps the build/codegen/test pipeline.
+    color: "#0f766e"
+    icon: "🧭"
+  scaffold_agent:
+    id: scaffold_agent
+    brief: agents/scaffold_agent.md
+    label: Scaffold
+    description: Greenfield only — decides the stack, initialises repos, scaffolds a compiling skeleton with the substrate wired.
+    color: "#0f766e"
+    icon: "🌱"
+  plan_agent:
+    id: plan_agent
+    brief: agents/plan_agent.md
+    label: Architect
+    description: Turns the spec plus the codebase into implementation_plan.md — files, DDL, endpoints, locked decisions.
+    color: "#4338ca"
+    icon: "📐"
+  test_designer:
+    id: test_designer
+    brief: agents/test_designer.md
+    label: Test designer
+    description: Authors the behavioural suite that proves each feature, the task manifest, and the docs-relative coverage ledger.
+    color: "#b45309"
+    icon: "🧪"
+  implement_agent:
+    id: implement_agent
+    brief: agents/implement_agent.md
+    label: Implementer
+    timeout_s: 7200
+    description: Builds ONE task for real until its tests pass — never a stub that games them.
+    color: "#c2410c"
+    icon: "🔨"
+  mobile_test_designer:
+    id: mobile_test_designer
+    brief: agents/mobile_test_designer.md
+    label: Mobile tests
+    description: Flutter widget tests, writable only once the screens exist and the client is regenerated.
+    color: "#b45309"
+    icon: "📱"
+  web_test_designer:
+    id: web_test_designer
+    brief: agents/web_test_designer.md
+    label: Web e2e tests
+    description: Playwright tests that drive the real running web surfaces.
+    color: "#b45309"
+    icon: "🌐"
+  review_agent:
+    id: review_agent
+    brief: agents/review_agent.md
+    label: Reviewer
+    description: Adversarially tries to prove each requirement is NOT met; writes a fix plan or an honest pass.
+    color: "#be123c"
+    icon: "🔍"
+  fix_agent:
+    id: fix_agent
+    brief: agents/fix_agent.md
+    label: Fixer
+    description: Executes the reviewer's fix_plan.md in production code without weakening a test.
+    color: "#c2410c"
+    icon: "🩹"
+  final_report_agent:
+    id: final_report_agent
+    brief: agents/final_report_agent.md
+    label: Final report
+    description: The truthful handoff for the human who now owns the code — what is built, what is not, what needs a person.
+    color: "#334155"
+    icon: "📄"
+
+artifacts:
+  setup_report:        {id: setup_report,        kind: markdown, path: setup/setup_report.md,           summary: true,  description: Build/substrate/codegen commands every later agent depends on}
+  build_status:        {id: build_status,        kind: json,     path: setup/build_status.json,                          description: "Per-surface {repo, cwd, build_command, test_command, e2e_command, smoke_command}"}
+  setup_baseline:      {id: setup_baseline,      kind: markdown, path: setup/baseline.md,                                description: The setup agent's account of what passes and fails before any work}
+  scaffold_decisions:  {id: scaffold_decisions,  kind: markdown, path: setup/scaffold_decisions.md,     summary: true,  required: false, description: Greenfield stack decisions and every unilateral call}
+  plan:                {id: plan,                kind: markdown, path: plan/implementation_plan.md,     summary: true,  description: The architect's plan the tests are designed against and the implementers build to}
+  test_design_summary: {id: test_design_summary, kind: markdown, path: test_design/test_design_summary.md, summary: true, description: What was tested, how, and the honest gaps}
+  designer_tasks:      {id: designer_tasks,      kind: json,     path: test_design/tasks.json,                           description: "The designer's decomposition: {tasks: [{id, title, intent, doc_refs, test_paths}]}"}
+  designer_coverage:   {id: designer_coverage,   kind: json,     path: test_design/coverage.json,                        description: "Docs-relative ledger: {requirements: [{id, text, status, tests}]}"}
+  tasks:               {id: tasks,               kind: json,     path: tasks.json,                                       description: Validated task manifest the implement loop iterates}
+  test_commands:       {id: test_commands,       kind: json,     path: test_commands.json,                               description: Per-surface test/e2e/smoke commands derived from build_status}
+  baseline:            {id: baseline,            kind: json,     path: baseline.json,                                    description: Failing-test tokens BEFORE implementation — never counted as regressions}
+  coverage:            {id: coverage,            kind: json,     path: coverage.json,                                    description: The live, validated coverage ledger (reviewer overwrites; gate re-validates)}
+  implement_summary:   {id: implement_summary,   kind: markdown, path: "implement/{item}_summary.md",     summary: true,  description: One implementer's account of the feature it built}
+  completion_summary:  {id: completion_summary,  kind: markdown, path: completion/completion_summary.md, summary: true, description: Cross-feature wiring and leftover integration}
+  mobile_test_summary: {id: mobile_test_summary, kind: markdown, path: mobile_tests/summary.md,         summary: true,  required: false}
+  web_test_summary:    {id: web_test_summary,    kind: markdown, path: web_tests/summary.md,            summary: true,  required: false}
+  review_report:       {id: review_report,       kind: markdown, path: "review/round-{round}/review_report.md", summary: true, description: The adversarial review of this round}
+  fix_plan:            {id: fix_plan,            kind: markdown, path: "review/round-{round}/fix_plan.md", required: false, description: "Ordered fixes; ABSENT means the reviewer passed the build"}
+  fix_summary:         {id: fix_summary,         kind: markdown, path: "review/round-{round}/fix_summary.md", summary: true, required: false}
+  final_report:        {id: final_report,        kind: markdown, path: final_report.md,                                  description: The human handoff}
+
+phases:
+  - id: detect
+    type: gate
+    label: Detect greenfield
+    run: gates/detect_greenfield.py
+    on_fail: halt
+
+  - id: scaffold
+    type: agent
+    agent: scaffold_agent
+    when: "vars.greenfield"
+    produces: [setup_report, build_status, setup_baseline, scaffold_decisions]
+    context: {docs: true, prior_summaries: false}
+
+  - id: setup
+    type: agent
+    agent: setup_agent
+    when: "not vars.greenfield"
+    produces: [setup_report, build_status, setup_baseline]
+    context: {docs: true, prior_summaries: false}
+
+  - id: build_floor
+    type: gate
+    label: Build floor
+    run: gates/build_floor.py
+    on_fail: retry_previous
+    max_retries: 2
+    resumable: false      # always re-verify the build after a resume gap
+
+  - id: plan
+    type: agent
+    agent: plan_agent
+    once: true            # the contract later phases build against — never re-authored mid-run
+    produces: [plan]
+    context: {docs: true, prior_summaries: true, artifacts: [build_status]}
+
+  - id: test_design
+    type: agent
+    agent: test_designer
+    once: true
+    produces: [test_design_summary, designer_tasks, designer_coverage]
+    context: {docs: true, prior_summaries: true, artifacts: [build_status, setup_baseline]}
+
+  - id: derive_tasks
+    type: gate
+    label: Validate task manifest
+    run: gates/derive_tasks.py
+    on_fail: halt
+    produces: [tasks, test_commands]
+
+  - id: coverage_check
+    type: gate
+    label: Validate coverage ledger
+    run: gates/coverage_check.py
+    on_fail: halt
+    produces: [coverage]
+
+  - id: baseline
+    type: gate
+    label: Establish test baseline
+    run: gates/baseline.py
+    on_fail: halt
+    produces: [baseline]
+
+  - id: implement
+    type: foreach
+    label: Implement loop
+    over: "artifacts.tasks"
+    item_id: id
+    concurrency: 1          # raise + set isolation: worktree to fan out independent tasks
+    isolation: none
+    continue_on_error: true
+    body:
+      - id: implement_task
+        type: agent
+        agent: implement_agent
+        produces: [implement_summary]
+        context: {docs: true, prior_summaries: true, artifacts: [plan, tasks, test_commands, coverage, baseline], item: true}
+      - id: test_floor
+        type: gate
+        label: Regression floor
+        run: gates/test_floor.py
+        on_fail: retry_previous
+        max_retries: 2
+
+  - id: completion
+    type: agent
+    agent: implement_agent
+    label: Completion pass
+    produces: [completion_summary]
+    context:
+      docs: true
+      prior_summaries: true
+      artifacts: [plan, tasks, test_commands, coverage, baseline]
+      extra: |
+        This is the COMPLETION pass, not a single task. Every task has had an implementer. Your job
+        is the cross-feature wiring no single task owned: navigation between screens, shared
+        middleware, the migration ordering, anything the per-task summaries flagged as
+        "left for completion". Read every implement summary. Keep the build green and add no
+        regressions. Write completion_summary.md.
+
+  - id: completion_floor
+    type: gate
+    label: Regression floor
+    run: gates/test_floor.py
+    on_fail: retry_previous
+    max_retries: 2
+
+  - id: mobile_tests
+    type: agent
+    agent: mobile_test_designer
+    when: "vars.has_mobile"
+    once: true
+    produces: [mobile_test_summary]
+    context: {docs: true, prior_summaries: true, artifacts: [plan, test_commands, coverage]}
+
+  - id: web_tests
+    type: agent
+    agent: web_test_designer
+    when: "vars.has_web"
+    once: true
+    produces: [web_test_summary]
+    context: {docs: true, prior_summaries: true, artifacts: [plan, test_commands, coverage, build_status]}
+
+  - id: review_fix
+    type: until
+    label: Review ↔ fix loop
+    until: "not artifacts.fix_plan.exists and vars.coverage_open == 0"
+    max_rounds: 4
+    stop_on_no_progress: true
+    body:
+      - id: review
+        type: agent
+        agent: review_agent
+        produces: [review_report, fix_plan]
+        context:
+          docs: true
+          prior_summaries: true
+          artifacts: [plan, tasks, test_commands, coverage, baseline, build_status]
+          extra: |
+            Round {round}. If the build is sound AND every closeable coverage obligation is covered
+            or honestly waived, write NO fix_plan.md — its absence is your "passed" signal. Overwrite
+            the live coverage ledger (artifact `coverage`, path in your inputs) to reflect what you
+            verified.
+      - id: coverage_recheck
+        type: gate
+        label: Re-validate coverage
+        run: gates/coverage_check.py
+        on_fail: continue
+        produces: [coverage]
+      - id: fix
+        type: agent
+        agent: fix_agent
+        when: "artifacts.fix_plan.exists"
+        produces: [fix_summary]
+        context: {docs: true, prior_summaries: true, artifacts: [fix_plan, plan, tasks, test_commands, coverage, baseline]}
+      - id: fix_floor
+        type: gate
+        label: Regression floor
+        run: gates/test_floor.py
+        when: "artifacts.fix_plan.exists"
+        on_fail: retry_previous
+        max_retries: 2
+
+  - id: smoke
+    type: gate
+    label: Cold smoke
+    run: gates/smoke.py
+    on_fail: continue
+
+  - id: final_report
+    type: agent
+    agent: final_report_agent
+    produces: [final_report]
+    context: {docs: true, prior_summaries: true, artifacts: [plan, tasks, coverage, baseline, build_status, test_commands]}

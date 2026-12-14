@@ -1,0 +1,60 @@
+id: implement_first
+name: Implement-first
+description: Understand → plan → implement → then write the tests that prove it → review and fix → hand
+  off. Faster to a first result; the reviewer and the after-the-fact tests carry the burden of proof.
+icon: ⚡
+color: '#0369a1'
+tags:
+- software
+steps:
+- id: setup
+  title: Understand and set up
+  instructions: Build every part of the workspace and confirm it compiles; make sure the existing test
+    suite runs and record what passes and fails now. Read the spec in full. If the workspace is empty,
+    scaffold a minimal compiling skeleton first.
+  done_when: The build passes, the existing suite runs, and you can state the baseline.
+- id: plan
+  title: Plan the implementation
+  instructions: Have the architect write the implementation plan against this codebase and split it into
+    independent tasks. Read it critically; send it back if it dodges a decision.
+  done_when: A plan exists that names files, data model, interfaces, every open decision decided, and
+    a task list.
+  assign: architect
+- id: implement
+  title: Implement task by task
+  instructions: For each task spawn an implementer. Independent tasks may run in parallel if they touch
+    different files. After each, rebuild and run the existing suite yourself; a new failure goes straight
+    back to that implementer. Keep the board current.
+  done_when: Every task is built, the build is green, and no previously passing test fails.
+  assign: implementer
+- id: tests
+  title: Write the tests
+  instructions: 'Have the test designer write behavioural tests for what was built — against the spec,
+    not against the code. Every test must fail if its feature were stubbed out; the designer proves this
+    by temporarily breaking the feature or reasoning explicitly. Failing tests here are findings, not
+    test bugs: send each to an implementer.'
+  done_when: Every feature in the spec has a behavioural test that passes for the right reason, and the
+    tests have not been bent to fit the code.
+  assign: test designer
+- id: review
+  title: Review and fix
+  instructions: Have the reviewer attack the build against the spec, driving the running system. For each
+    finding spawn an implementer to fix it, then re-run the suite. Repeat until the reviewer passes the
+    build or the remaining items are listed for a human with reasons.
+  done_when: The reviewer passes the build, or open findings are listed for a human.
+  assign: reviewer
+- id: report
+  title: Hand off
+  instructions: 'Write the report for the engineer who now owns this: what was built (with paths), how
+    it was verified, what is NOT done, known risks, what needs a person. Truthful over flattering.'
+  done_when: The report is written and every claim in it is one you checked yourself.
+rules:
+- Tests written after the code test the SPEC, not the code. A test that merely restates what the code
+  does is not a test.
+- Pre-existing failures recorded at setup are not regressions; new failures are, and they are fixed before
+  moving on.
+- Every role reports what it ran, not just what it changed.
+verification: Rebuild from clean, run the complete suite, and exercise the main flows of the running system
+  yourself before the final report.
+memory: conversation
+default_team: software

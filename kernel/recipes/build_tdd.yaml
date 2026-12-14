@@ -1,0 +1,9 @@
+id: build_tdd
+name: Build it, test-first
+description: The Software Team running the TDD process on a spec. Point it at the workspace; paste the spec or a path to it.
+icon: "🏗️"
+team_id: software
+process_id: tdd
+task: ""
+task_prompt: "What are we building? Paste the spec, or say where it is."
+workspace: ""

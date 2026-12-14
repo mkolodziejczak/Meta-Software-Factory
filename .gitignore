@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Runtime state and secrets
+runs/
+!runs/.gitkeep
+.env
+*.tmp
+
+# Generated factories written inside this repo during development/tests
+/out/
+
+# IDE
+.idea/
+.vscode/
