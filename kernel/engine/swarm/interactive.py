@@ -168,6 +168,18 @@ def apply(p: Plan, cli: str) -> list[str]:
     return written
 
 
+def _prune_empty(folder: Path, stop: Path) -> None:
+    """Remove folders the render left empty, up to (not including) the workspace."""
+    stop = stop.resolve()
+    folder = folder.resolve()
+    while folder != stop and stop in folder.parents:
+        try:
+            folder.rmdir()  # only succeeds when empty
+        except OSError:
+            return
+        folder = folder.parent
+
+
 def clean(workspace: Path, cli: str | None = None) -> list[str]:
     man = _manifest(workspace)
     removed: list[str] = []
@@ -181,6 +193,7 @@ def clean(workspace: Path, cli: str | None = None) -> list[str]:
             elif path.exists():
                 path.unlink()
             removed.append(rel)
+            _prune_empty(path.parent, workspace)
     if man:
         (workspace / MANIFEST).write_text(json.dumps(man, indent=1), encoding="utf-8")
     elif (workspace / MANIFEST).exists():

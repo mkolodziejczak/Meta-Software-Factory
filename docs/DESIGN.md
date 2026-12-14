@@ -362,9 +362,9 @@ was verified.
 | **5** | Interactive rendering | Done. `factory interactive` for all four CLIs, `doctor`, `gate`, privacy hook. |
 | **6** | Metafactory GUI | Done. `msf self`; wizard, catalog, factories, kernel pages; team and processes; `factory msf`. API exercised end to end. |
 | **7** | Upgrade + harvest | Done. Tested: three-way merge keeping local changes, conflict report and resolution, harvest mapping and worktree apply. |
-| **8** | End to end | Five fixture profiles (greenfield/brownfield; backend, frontend, mobile, fullstack, multi-repo, everything) generate and pass every validation gate. A factory placed in a sample brownfield repository passed `doctor`, ran **Configure** with a real coding agent (knowledge installed by the gates) and the **TDD process** with the Software Team. |
+| **8** | End to end | Five fixture profiles (greenfield/brownfield; backend, frontend, mobile, fullstack, multi-repo, everything) generate and pass every validation gate. A factory placed in a sample brownfield repository passed `doctor` and ran, with live coding agents: **Configure** (knowledge installed by its gates), the **TDD process** with the Software Team (every step check passed; result verified independently), **Explore** (codebase map installed), and the fixture task on **Codex**. Interactive rendering was checked in a live Claude Code session; a stale factory was **upgraded** keeping its local change. |
 
-Not yet exercised with a live agent: the Spec-to-build, Explore, Retro, Deliberation and Design
-pipelines and the Issue SDLC process (their gates are tested with fake contexts; their YAML
-validates and composes), and Codex/Copilot/Pi as the executing agent (the kernel's provider
-layer is inherited from Swarm Studio, where each was tested).
+Not yet exercised with a live agent: the Spec-to-build, Retro, Deliberation and Design pipelines
+and the Issue SDLC process (their gates are tested with fake contexts; their YAML validates and
+composes), and Copilot CLI and Pi as the executing agent (the kernel's provider layer is inherited
+from Swarm Studio, where each was tested).

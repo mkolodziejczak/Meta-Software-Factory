@@ -69,6 +69,8 @@ def test_render_is_invisible_to_git_and_cleanable(setup, cli):
     assert (repo / "AGENTS.md").read_text(encoding="utf-8").startswith("# Project rules")  # never touched
     removed = interactive.clean(repo, cli)
     assert removed and not (repo / interactive.MANIFEST).exists()
+    leftovers = [d.name for d in repo.iterdir() if d.name not in (".git", "README.md", "AGENTS.md")]
+    assert leftovers == [], leftovers
     assert _git(repo, "status", "--porcelain", "--untracked-files=all").strip() == ""
 
 
