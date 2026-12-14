@@ -1,0 +1,185 @@
+id: deploy
+name: Deploy
+version: 1
+description: >-
+  Ships the current commit: build and tests must pass, you approve what will ship (the commits
+  since the last deployment), it deploys to staging and runs the smoke check, you approve
+  production, it deploys and checks production, and rolls back if production's check fails.
+  Every deployment is recorded in the project's deployment history.
+icon: "🚀"
+color: "#0369a1"
+tags: [deploy, release]
+notes: |
+  The commands are the CI/CD module's settings (Factory > Modules > CI/CD): deploy and smoke
+  check per environment, and the rollback. A stage whose deploy command is empty is skipped with
+  that reason. Nothing is deployed without an approval answered in this run.
+
+inputs:
+  - name: notes
+    kind: text
+    label: Anything the approver should know (optional)
+    help: For example why this deployment is needed now. It is shown with the approval request.
+    required: false
+
+defaults:
+  timeout_s: 3600
+  allowed_tools: [Read, Bash, Glob, Grep, Write]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  deploy_approver:
+    id: deploy_approver
+    brief: agents/deploy_approver.md
+    label: Deploy approval
+    description: Shows the person what will be deployed where, and asks for approval.
+    color: "#7c3aed"
+    icon: "✋"
+    timeout_s: 1800
+  deploy_reporter:
+    id: deploy_reporter
+    brief: agents/deploy_reporter.md
+    label: Deploy report
+    description: What shipped where, the checks, and what went wrong if anything did.
+    color: "#334155"
+    icon: "📄"
+    timeout_s: 1200
+
+artifacts:
+  deploy_plan:   {id: deploy_plan,   kind: markdown, path: deploy/plan.md,   summary: true, description: "What will ship (commits since the last deployment), the stages and their checks, the rollback"}
+  deploy_report: {id: deploy_report, kind: markdown, path: deploy/report.md, summary: true, description: The deployment report}
+
+phases:
+  - id: plan
+    type: gate
+    label: What will ship
+    run: ../../gates/cicd_deploy_plan.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [deploy_plan]
+
+  - id: build
+    type: gate
+    label: Builds
+    run: ../../gates/build_floor.py
+    interpreter: [python]
+    on_fail: halt
+    resumable: false
+
+  - id: tests
+    type: gate
+    label: Tests pass
+    run: ../../gates/regression_floor.py
+    interpreter: [python]
+    on_fail: halt
+    resumable: false
+
+  - id: approve_staging
+    type: agent
+    agent: deploy_approver
+    when: "vars.has_staging"
+    context:
+      docs: false
+      prior_summaries: true
+      artifacts: [deploy_plan]
+      extra: "Environment to approve: staging."
+
+  - id: staging_approved
+    type: gate
+    label: Staging approved
+    run: ../../gates/cicd_approval.py
+    args: [approve_staging, staging]
+    interpreter: [python]
+    when: "vars.has_staging"
+    on_fail: halt
+
+  - id: deploy_staging
+    type: gate
+    label: Deploy to staging
+    run: ../../gates/cicd_deploy.py
+    args: [staging]
+    interpreter: [python]
+    on_fail: continue
+    timeout_s: 3600
+    resumable: false
+
+  - id: smoke_staging
+    type: gate
+    label: Staging smoke check
+    run: ../../gates/cicd_smoke.py
+    args: [staging]
+    interpreter: [python]
+    when: "vars.staging_deployed"
+    on_fail: continue
+    timeout_s: 1200
+
+  - id: approve_production
+    type: agent
+    agent: deploy_approver
+    when: "vars.has_production and not vars.staging_failed"
+    context:
+      docs: false
+      prior_summaries: true
+      artifacts: [deploy_plan]
+      extra: "Environment to approve: production. Say how staging went (deployed and checked, or skipped) from this run's check results."
+
+  - id: production_approved
+    type: gate
+    label: Production approved
+    run: ../../gates/cicd_approval.py
+    args: [approve_production, production]
+    interpreter: [python]
+    when: "vars.has_production and not vars.staging_failed"
+    on_fail: halt
+
+  - id: deploy_production
+    type: gate
+    label: Deploy to production
+    run: ../../gates/cicd_deploy.py
+    args: [production]
+    interpreter: [python]
+    when: "not vars.staging_failed"
+    on_fail: continue
+    timeout_s: 3600
+    resumable: false
+
+  - id: smoke_production
+    type: gate
+    label: Production smoke check
+    run: ../../gates/cicd_smoke.py
+    args: [production]
+    interpreter: [python]
+    when: "vars.production_deployed"
+    on_fail: continue
+    timeout_s: 1200
+
+  - id: rollback
+    type: gate
+    label: Roll back production
+    run: ../../gates/cicd_rollback.py
+    args: [production]
+    interpreter: [python]
+    when: "vars.production_failed"
+    on_fail: continue
+    timeout_s: 3600
+
+  - id: report
+    type: agent
+    agent: deploy_reporter
+    produces: [deploy_report]
+    context:
+      docs: false
+      prior_summaries: true
+      artifacts: [deploy_plan]
+
+  - id: outcome
+    type: gate
+    label: Deployed
+    run: ../../gates/cicd_verdict.py
+    args: [deploy]
+    interpreter: [python]
+    on_fail: halt

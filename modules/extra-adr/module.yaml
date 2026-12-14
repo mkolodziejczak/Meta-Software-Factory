@@ -1,0 +1,74 @@
+id: extra-adr
+version: 0.1.0
+title: Architecture decision records
+category: extra
+icon: "🧭"
+summary: Every significant decision in a plan is recorded as an ADR (numbered, with context, decision, consequences and alternatives), checked for format and never rewritten once accepted; every agent knows the decisions in force.
+description: |
+  - Step **Record the decisions** (`record_decisions`) after the `plan` step of every process: the
+    architect (or the lead) writes an ADR for each significant decision of the plan and marks the
+    ones it replaces as superseded. Check `adr_check.py`: file names and numbering (unique,
+    contiguous), the template's format, valid statuses, links that resolve, and no accepted record
+    changed except its status and links.
+  - Every agent session gets *Decisions in force*: the folder and the list of records with their
+    status.
+  - Where they live (question *location*): **project**, `docs/adr` in the workspace repository
+    (part of the project's history, for its team), or **factory**, `knowledge/adr` (private to the
+    factory). Template (question *template*): **nygard** (Context, Decision, Consequences) or
+    **madr** (Markdown Any Decision Records); the template file is `knowledge/decision-record-template.md`.
+  - Rule `rules/adr.md`: when a decision deserves a record, how to write one, never rewrite history.
+  - Project → **Decisions**: every record with its status, filter, read it; **Accept**, **Reject**
+    and **Supersede** edit its status line. Home shows the records waiting for acceptance.
+  - Same for agents and scripts: `factory adr list | show <n> | new "<title>" | accept <n> |
+    reject <n> | deprecate <n> | supersede <old> --by <new>`, and
+    `GET /api/m/extra-adr/adrs`, `GET …/adrs/<n>`, `POST …/adrs`, `POST …/adrs/<n>/status`.
+requires: [core]
+conflicts: []
+questions:
+  - id: location
+    label: Where are the decision records kept?
+    kind: choice
+    choices: [project, factory]
+    default: project
+    help: "project: docs/adr in the workspace repository, tracked with the project's code. factory: knowledge/adr inside the factory, private to it."
+  - id: template
+    label: Record template
+    kind: choice
+    choices: [nygard, madr]
+    default: nygard
+    help: "nygard: Status, Context, Decision, Consequences, Alternatives considered, Links. madr: Markdown Any Decision Records (front matter status and date, considered options, decision outcome)."
+  - id: workspace
+    label: Workspace that holds docs/adr (several workspaces only)
+    kind: string
+    default: ""
+    help: The id of a workspace; empty means the first one. Ignored when the records are kept in the factory.
+inserts:
+  - into: process:*
+    after: plan
+    optional: true
+    step:
+      id: record_decisions
+      title: Record the decisions
+      instructions: |
+        Have the architect (or do it yourself when there is none) go through the plan and record
+        every significant decision in it as an architecture decision record, following
+        rules/adr.md. The folder and the records already in force are listed under *Decisions in
+        force* in your standards; read the ones the plan touches first.
+        - New decision: `swarm adr new "<the decision as a short phrase>"` creates the next record
+          from the template with status Proposed; fill in context, decision, consequences, the
+          alternatives considered and the links (the plan, the spec or issue).
+        - A decision that replaces a recorded one: a new record, then
+          `swarm adr supersede <old number> --by <new number>`. Never edit the text of an accepted
+          record.
+        - Leave new records Proposed unless the person already approved this plan; then
+          `swarm adr accept <n>`.
+        If the plan makes no significant decision, say so in one line and record none.
+      done_when: Every significant decision of the plan has a record (or the plan makes none), superseded records are marked, and the ADR check passes.
+      assign: architect
+      check: [adr_check.py]
+  - into: process:*
+    add_rule: "Significant decisions are recorded as architecture decision records (rules/adr.md); the records in force are listed under Decisions in force. Follow them, and never rewrite an accepted one: supersede it."
+    optional: true
+python_dependencies: []
+coding_agents: []
+origin: Michael Nygard's "Documenting Architecture Decisions" and the MADR project (formats); Meta Software Factory (checks, parity)

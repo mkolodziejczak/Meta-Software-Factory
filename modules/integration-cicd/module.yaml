@@ -1,0 +1,63 @@
+id: integration-cicd
+version: 0.1.0
+title: CI/CD
+category: integration
+icon: "🚀"
+summary: CI status of every repository and work branch (GitHub Actions and GitLab CI), a Fix CI pipeline that reads the failing logs, fixes, pushes with approval and watches the new run, a Set up CI workflow, and an approved, smoke-checked Deploy pipeline with rollback and a deployment history.
+description: |
+  Works with **GitHub Actions** (through `gh`) and **GitLab CI** (through `glab`), detected per
+  repository from its CI files or its remote. Without the CLI, every screen and command says
+  what to install and how to sign in.
+
+  - **CI status everywhere**: per workspace repository the latest pipelines of the checked-out
+    branch and of the default branch (status, duration, failing jobs, link), and per work branch
+    (work that ran on its own branch and was pushed) the CI of that branch. Studio: a **CI/CD**
+    section on Project (pipelines per repository, recent history, failure details with a log
+    excerpt), a **CI** panel on the page of work whose branch was pushed, and a Home card when
+    a default branch is red. API `/api/m/integration-cicd/…` (`status`, `jobs`, `logs`,
+    `work/{run}`, `deployments`); CLI `factory ci status [--json]`, `factory ci logs <run url or id>`,
+    `factory ci deployments`.
+  - **Fix CI** (pipeline `ci_fix`): input a branch or the id of a work run. A gate fetches the
+    failing jobs' logs into the run folder; a CI fixer reproduces locally with the project's
+    commands and fixes the cause in that branch's worktree; the regression floor must hold; the
+    fix is pushed only when the run was started with *push* or after the person approves; a gate
+    waits for the new CI run (up to 30 minutes, polling every 30 s) and passes on its
+    conclusion. Up to 3 rounds.
+  - **Set up CI** (process `ci_setup`): proposes a CI configuration for the detected platform from
+    `knowledge/build_status.json` (build, test, end-to-end and smoke per part of the project,
+    caching, a matrix where it helps), as normal work on a branch the person reviews and merges. A
+    check validates the YAML (and runs `actionlint` when it is installed).
+  - **Deploy** (pipeline `deploy`): build and test gates, an approval showing the commits since the
+    last deployment, deploy to staging, smoke check, a second approval, deploy to production,
+    smoke check, and on a failed production check the rollback command and a report. Every
+    deployment is recorded in `knowledge/deployments.json`; Project shows the history with a
+    **Deploy** button. The commands are this module's questions and can be changed later in
+    Factory > Modules; an empty command skips its stage and says so.
+  - **Rule** `rules/cicd.md`: keep CI green, never skip or weaken a check, never deploy without
+    approval, read the CI logs before guessing.
+requires: [core, integration-ci]
+questions:
+  - id: deploy_staging_command
+    label: Command that deploys to staging (empty = no staging stage)
+    kind: string
+    default: ""
+    help: A command line run by a shell in the workspace, e.g. `make deploy ENV=staging` or `./scripts/deploy.sh staging`. DEPLOY_ENVIRONMENT and DEPLOY_COMMIT are set.
+  - id: smoke_staging_command
+    label: Smoke check after deploying to staging (command or URL)
+    kind: string
+    default: ""
+    help: A URL that must answer below 400 (https://staging.example.com/health), or a command that must exit 0.
+  - id: deploy_production_command
+    label: Command that deploys to production (empty = no production stage)
+    kind: string
+    default: ""
+  - id: smoke_production_command
+    label: Smoke check after deploying to production (command or URL)
+    kind: string
+    default: ""
+  - id: rollback_command
+    label: Command that rolls production back when its smoke check fails
+    kind: string
+    default: ""
+    help: ROLLBACK_FROM_COMMIT is set to the commit that failed. Empty = a failed production deployment is reported for a person to roll back.
+origin: Meta Software Factory (integration axis); Builder smoke gates; AIFramework development practices

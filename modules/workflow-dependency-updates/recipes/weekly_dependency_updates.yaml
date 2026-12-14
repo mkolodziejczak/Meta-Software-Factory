@@ -1,0 +1,12 @@
+id: weekly_dependency_updates
+name: Weekly dependency updates
+description: >-
+  Runs the Update dependencies pipeline on the factory's workspace: scan, batches by risk, updates
+  behind the regression floor, report. It has no schedule; when the factory has Schedules, give it
+  one there (for example Mondays at 07:00, skip when the previous run is still going).
+icon: "📦"
+harness_id: dependency_updates
+task: ""
+task_prompt: ""
+workspace: ""
+on_overlap: skip

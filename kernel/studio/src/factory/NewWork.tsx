@@ -48,14 +48,14 @@ export default function NewWork() {
 
   // The team follows the workflow: its default team, else one that lists it, else the solo lead.
   useEffect(() => {
-    if (!teams.data?.length || !choice) return;
+    if (!teams.data?.length || !choice || !workflows.data) return; // both lists, or a linked workflow falls back to the solo lead
     const ids = teams.data.map((t) => t.id);
     if (params.get("team") && ids.includes(params.get("team")!) && teamId === params.get("team")) return;
     const pick = kind === "process"
       ? (wf?.default_team && ids.includes(wf.default_team) ? wf.default_team : teams.data.find((t) => t.processes?.includes(choice))?.id ?? ids[0])
       : ids.includes("solo") ? "solo" : ids[0];
     setTeamId(pick);
-  }, [choice, teams.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [choice, teams.data, workflows.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Inputs: defaults from the workflow, reset when it changes.
   const inputs: Input_[] = useMemo(() => (wf?.inputs ?? []).filter((i) => i.name !== "docs_path" || kind !== "pipeline"), [wf, kind]);

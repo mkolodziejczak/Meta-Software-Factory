@@ -1,0 +1,44 @@
+id: workflow-code-review
+version: 0.1.1
+title: Code review
+category: workflow
+icon: "🔍"
+summary: Review a pull request, a branch or your uncommitted changes - five reviewers (correctness, tests, security, maintainability and conventions, performance) and a lead who proves and ranks their findings into one list with file, line and a verdict.
+description: |
+  - Team **Code Review Team** (`review_team`): a review lead and five reviewers, one lens each:
+    correctness, tests, security, maintainability and the project's conventions, performance.
+  - Process **Code review** (`code_review`), inputs `target` (a pull request number or URL, a
+    branch, or "working tree"; else taken from the task) and `focus` (optional):
+    setup (determine the diff with `gh pr diff`, `git diff <base>...<branch>` or `git diff HEAD`
+    and save it to the run; read the factory's rules and knowledge, the repository's conventions
+    and architecture decisions) → five lenses in parallel (up to three at a time), each writing
+    its findings → synthesis (prove every finding against the code, merge duplicates, rank) into
+    `findings.json` → report (summary and verdict: approve, request changes or comment).
+  - Gate `review_findings_check.py` on the synthesis step: `findings.json` has a verdict and a
+    summary, unique ids, known severities (blocker, major, minor, nit) and lenses, a suggestion for
+    every blocker and major, and every file and line exists in the reviewed diff or the workspace.
+    No approval with a blocker left.
+  - Read-only: nothing in your repositories is changed. Nothing is posted to GitHub unless the
+    task explicitly asks for it, and then only after you approve the exact text in the Inbox.
+  - Recipe **Review a pull request**.
+  - Studio: a **Findings** tab on every review (grouped by severity, with file:line, explanation,
+    suggestion and lens; filters; copy as Markdown) and a verdict panel on its overview; a
+    **Review** section on Project to start a review of a pull request, a branch or your
+    uncommitted changes, with open pull requests listed when the GitHub CLI is available.
+  - For agents: `GET /api/m/workflow-code-review/runs/<run>/findings` (`?format=markdown`),
+    `GET /api/m/workflow-code-review/reviews`, `GET /api/m/workflow-code-review/pulls`,
+    `GET /api/m/workflow-code-review/refs` (local branches to pick from);
+    CLI `factory findings <run-id> [--json | --markdown]`, `factory reviews [--json]`.
+
+  The lens fan-out and the synthesis use their own step ids (`review_lenses`, `synthesize`), not
+  `review`: checks that other modules attach to every `review` step judge changes the team made
+  (test floor, coverage ledger, dependency audit), which a read-only review of someone else's
+  diff does not produce.
+requires: [core]
+conflicts: []
+kernel_features: []
+inserts: []
+questions: []
+python_dependencies: []
+coding_agents: []
+origin: new (lens-per-reviewer code review with a findings gate)

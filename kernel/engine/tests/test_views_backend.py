@@ -213,3 +213,16 @@ def test_workflow_limit_and_warning_once(tmp_path):
     S.process_id = "other"
     S.harness_id = "software__other"
     assert budget.check(S, root) is None
+
+
+def test_pipeline_recipe_launches_the_pipeline(server, monkeypatch):
+    from swarm.recipes import RecipeSpec
+
+    seen = {}
+    monkeypatch.setattr(server, "_launch", lambda body, on_done=None: seen.setdefault("body", body) or {"ok": True})
+    r = RecipeSpec(id="weekly_deps", name="Weekly dependency updates", harness_id="dependency_updates", inputs={"granularity": "normal"})
+    server._run_recipe(r, None, "C:/ws", trigger="schedule")
+    b = seen["body"]
+    assert b.harness_id == "dependency_updates" and b.team_id is None and "task" not in b.inputs
+    assert b.inputs["_recipe"] == "weekly_deps" and b.inputs["granularity"] == "normal"
+    assert r.who == "pipeline:dependency_updates"

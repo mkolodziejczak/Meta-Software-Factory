@@ -1,0 +1,178 @@
+id: dependency_updates
+name: Update dependencies
+version: 1
+description: >-
+  Keeps the project's dependencies current without breaking it. Lists what is outdated and what has
+  a known advisory, per part of the project, with each ecosystem's own tool; plans update batches by
+  risk (security fixes first, then patch and minor updates per ecosystem, each major version alone);
+  applies them one batch at a time behind the regression floor and checks that the manifest and
+  lockfile really changed as planned; reverts batches that keep failing; then re-checks advisories,
+  cold-boots the build and reports what changed, what was skipped and why.
+icon: "📦"
+color: "#0f766e"
+tags: [software, maintenance, dependencies]
+notes: |
+  The gates do the bookkeeping: deps_scan (outdated.json), deps_plan (batches.json),
+  deps_batch_start (snapshot of the manifests and lockfiles before each batch, and the revert of a
+  batch that failed), deps_verify (the batch changed what it planned), deps_settle (results.json),
+  deps_audit (advisories before and after). Policy: knowledge/dependency_updates.json (from the
+  module's answers), overridden by this run's options. Needs Configure (build and test commands) for
+  the regression floor.
+
+inputs:
+  - name: majors
+    kind: choice
+    label: Major versions
+    choices: [as configured, include, skip]
+    default: as configured
+    help: "include: plan each major update as its own batch (the updater reads the migration notes). skip: only patch, minor and security updates. as configured: what this factory's settings say."
+  - name: ecosystems
+    kind: string
+    label: Only these ecosystems (optional)
+    required: false
+    help: "Comma-separated: npm, python, go, cargo, pub, nuget, composer, maven, gradle. Empty means all."
+  - name: ignore
+    kind: string
+    label: Also leave these alone (optional)
+    required: false
+    help: "Comma-separated package names or patterns (@types/*), or name@major to hold back only its majors. Added to the factory's ignore list."
+  - name: max_batches
+    kind: int
+    label: At most this many batches (optional)
+    required: false
+    help: Empty uses the factory's setting. What does not fit is planned again next run.
+
+defaults:
+  timeout_s: 5400
+  allowed_tools: [Read, Write, Edit, Bash, Glob, Grep, WebFetch]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  dependency_updater:
+    id: dependency_updater
+    brief: agents/dependency_updater.md
+    label: Dependency updater
+    description: Applies one update batch with the project's own tool, reads changelogs and migration notes, fixes what breaks, or reverts the batch and says why.
+    color: "#0f766e"
+    icon: "📦"
+  dependency_reporter:
+    id: dependency_reporter
+    brief: agents/dependency_reporter.md
+    label: Update report
+    description: Writes what was updated, what was skipped and why, the breaking changes handled and the follow-ups.
+    color: "#334155"
+    icon: "📄"
+
+artifacts:
+  outdated:      {id: outdated,      kind: json,     path: outdated.json,                       description: "Scan: {surfaces, packages: [{ecosystem, surface, name, current, wanted, latest, update, dev, advisories}], advisories, notes, counts}"}
+  scan_md:       {id: scan_md,       kind: markdown, path: deps/scan.md,         summary: true, description: The scan in readable form}
+  batches:       {id: batches,       kind: json,     path: batches.json,                        description: "Plan: {items: [{id, title, kind, risk, ecosystem, tool, surface, path, packages: [{name, current, target, update, dev, security}], hint}], skipped, policy}"}
+  plan_md:       {id: plan_md,       kind: markdown, path: deps/plan.md,         summary: true, description: The plan in readable form, with what was not planned and why}
+  baseline:      {id: baseline,      kind: json,     path: baseline.json,       required: false, description: Failing test tokens before any update}
+  batch_result:  {id: batch_result,  kind: json,     path: "deps/batches/{item}/result.json",   description: "The updater's account of one batch: {status: updated|skipped, reason, packages: [{name, to, held_back}], breaking_changes, notes}"}
+  batch_summary: {id: batch_summary, kind: markdown, path: "deps/batches/{item}/summary.md", summary: true, description: What the updater did for one batch, and what it learned}
+  results:       {id: results,       kind: json,     path: deps/results.json,   required: false, description: Every batch with its outcome (updated, skipped, reverted, not run) and every package not planned}
+  audit_after:   {id: audit_after,   kind: json,     path: deps/audit_after.json, required: false, description: Advisories after the updates against before (fixed, remaining, new)}
+  final_report:  {id: final_report,  kind: markdown, path: final_report.md,                     description: The hand-off}
+
+phases:
+  - id: scan
+    type: gate
+    label: Find outdated dependencies
+    run: ../../gates/deps_scan.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [outdated, scan_md]
+    timeout_s: 3600
+
+  - id: plan
+    type: gate
+    label: Plan update batches
+    run: ../../gates/deps_plan.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [batches, plan_md]
+
+  - id: baseline
+    type: gate
+    label: Test baseline
+    run: ../../gates/baseline.py
+    interpreter: [python]
+    when: "vars.deps_batches > 0"
+    on_fail: halt
+    produces: [baseline]
+
+  - id: update
+    type: foreach
+    label: Update batch by batch
+    over: "artifacts.batches"
+    item_id: id
+    concurrency: 1          # batches build on each other: one at a time, in plan order
+    isolation: none
+    continue_on_error: true
+    when: "vars.deps_batches > 0"
+    body:
+      - id: batch_start
+        type: gate
+        label: Snapshot manifests
+        run: ../../gates/deps_batch_start.py
+        interpreter: [python]
+        on_fail: halt
+        resumable: false
+      - id: apply_batch
+        type: agent
+        agent: dependency_updater
+        produces: [batch_result, batch_summary]
+        context: {docs: false, prior_summaries: true, artifacts: [baseline], item: true, board: false}
+      - id: batch_floor
+        type: gate
+        label: Regression floor
+        run: ../../gates/regression_floor.py
+        interpreter: [python]
+        on_fail: retry_previous
+        max_retries: 2
+      - id: batch_verify
+        type: gate
+        label: Changed as planned
+        run: ../../gates/deps_verify.py
+        interpreter: [python]
+        on_fail: halt
+
+  - id: settle
+    type: gate
+    label: Revert failed batches
+    run: ../../gates/deps_settle.py
+    interpreter: [python]
+    when: "vars.deps_batches > 0"
+    on_fail: continue
+    produces: [results]
+    resumable: false
+
+  - id: security_rescan
+    type: gate
+    label: Security re-scan
+    run: ../../gates/deps_audit.py
+    interpreter: [python]
+    when: "vars.deps_updated > 0"
+    on_fail: continue
+    produces: [audit_after]
+    timeout_s: 3600
+
+  - id: smoke
+    type: gate
+    label: Cold smoke
+    run: ../../gates/smoke.py
+    interpreter: [python]
+    when: "vars.deps_updated > 0"
+    on_fail: continue
+
+  - id: report
+    type: agent
+    agent: dependency_reporter
+    produces: [final_report]
+    context: {docs: false, prior_summaries: true, artifacts: [outdated, batches, results, audit_after], board: false}

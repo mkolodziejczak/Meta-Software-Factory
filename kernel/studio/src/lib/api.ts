@@ -512,6 +512,8 @@ export interface RecipeSpec {
   description: string;
   icon?: string | null;
   color?: string | null;
+  /** A pipeline instead of a team (runs with its own fixed agents; task optional). */
+  harness_id?: string | null;
   team_id?: string | null;
   agent_id?: string | null;
   process_id?: string | null;

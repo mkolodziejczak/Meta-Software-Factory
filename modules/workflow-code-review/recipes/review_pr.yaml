@@ -1,0 +1,10 @@
+id: review_pr
+name: Review a pull request
+description: The Code Review Team reviews a pull request, a branch or your uncommitted changes through five lenses
+  and returns ranked findings with file and line, and a verdict. Read-only; nothing is posted to GitHub.
+icon: "🔍"
+team_id: review_team
+process_id: code_review
+task: ""
+task_prompt: "Which pull request or branch?"
+workspace: ""

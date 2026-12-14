@@ -41,8 +41,15 @@ export function useNav(kind: string): NavEntry[] {
     ...(meta ? [] : [{ to: "/project", label: "Project", icon: <FolderGit2 size={I} />, group: "project" as NavGroup, order: 20 }]),
     { to: "/factory", label: meta ? "Configuration" : "Factory", icon: <Settings2 size={I} />, group: "project", order: 21 },
   ];
-  for (const n of collect("nav") as ModuleNavItem[]) {
-    entries.push({ to: n.to, label: n.label, icon: n.icon ?? <BarChart3 size={I} />, group: n.group ?? "work", order: n.order ?? 50 });
+  const navItems = collect("nav") as ModuleNavItem[];
+  const badges = useQuery({
+    queryKey: ["nav-badges", navItems.map((n) => n.to).join("|")],
+    queryFn: async () => Object.fromEntries(await Promise.all(navItems.filter((n) => n.badge).map(async (n) => [n.to, await n.badge!().catch(() => 0)] as const))),
+    refetchInterval: 15000,
+    enabled: navItems.some((n) => n.badge),
+  });
+  for (const n of navItems) {
+    entries.push({ to: n.to, label: n.label, icon: n.icon ?? <BarChart3 size={I} />, group: n.group ?? "work", order: n.order ?? 50, badge: badges.data?.[n.to] || undefined });
   }
   return entries.sort((a, b) => a.order - b.order);
 }

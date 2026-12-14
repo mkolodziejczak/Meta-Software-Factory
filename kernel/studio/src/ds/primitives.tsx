@@ -46,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 export function IconButton({ label, children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
-    <button aria-label={label} title={label} className={clsx("inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-40", className)} {...rest}>
+    <button type="button" aria-label={label} title={label} className={clsx("inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-40", className)} {...rest}>
       {children}
     </button>
   );
@@ -221,6 +221,7 @@ export function Tabs<T extends string>({ items, value, onChange, className }: { 
       {items.map((t) => (
         <button
           key={t.id}
+          type="button"
           role="tab"
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
@@ -239,7 +240,7 @@ export function Segmented<T extends string>({ items, value, onChange, size = "md
   return (
     <div className="inline-flex rounded-[var(--radius-sm)] border border-rule bg-sunk p-0.5">
       {items.map((i) => (
-        <button key={i.id} onClick={() => onChange(i.id)} aria-pressed={value === i.id}
+        <button key={i.id} type="button" onClick={() => onChange(i.id)} aria-pressed={value === i.id}
           className={clsx("rounded-[5px] px-2.5 transition-colors", size === "sm" ? "h-6 text-[12px]" : "h-7 text-[12.5px]",
             value === i.id ? "bg-surface font-medium text-ink shadow-[var(--shadow-lift)]" : "text-ink-2 hover:text-ink")}>
           {i.label}
@@ -309,16 +310,32 @@ export function Checkbox({ checked, onChange, label, disabled }: { checked: bool
 // Overlays: dialog, drawer, toasts
 // ---------------------------------------------------------------------------
 
-function useEscape(onClose: () => void) {
+const overlayStack: number[] = [];
+let overlaySeq = 0;
+
+/** Escape closes the top-most open overlay only (a dialog over a drawer closes the dialog). */
+function useEscape(onClose: () => void, open = true) {
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    if (!open) return;
+    const id = ++overlaySeq;
+    overlayStack.push(id);
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && overlayStack[overlayStack.length - 1] === id) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
     window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", h);
+      const i = overlayStack.indexOf(id);
+      if (i >= 0) overlayStack.splice(i, 1);
+    };
+  }, [onClose, open]);
 }
 
 export function Dialog({ open, onClose, title, description, children, footer, width = 560 }: { open: boolean; onClose: () => void; title: ReactNode; description?: ReactNode; children: ReactNode; footer?: ReactNode; width?: number }) {
-  useEscape(onClose);
+  useEscape(onClose, open);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open) ref.current?.focus(); }, [open]);
   if (!open) return null;
@@ -341,7 +358,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
 }
 
 export function Drawer({ open, onClose, title, children, width = 640 }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; width?: number }) {
-  useEscape(onClose);
+  useEscape(onClose, open);
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-40 bg-[rgb(18_26_28/0.25)]" onMouseDown={onClose}>

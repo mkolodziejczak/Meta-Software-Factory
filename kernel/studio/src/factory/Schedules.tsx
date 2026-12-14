@@ -25,7 +25,7 @@ const BLANK: RecipeSpec = {
 
 /** Only the fields a saved task is stored with (the server adds the rest when it reads one). */
 function toSpec(r: RecipeSpec): RecipeSpec {
-  const keys: (keyof RecipeSpec)[] = ["id", "name", "description", "icon", "color", "team_id", "agent_id", "process_id", "workspace", "task", "task_prompt",
+  const keys: (keyof RecipeSpec)[] = ["id", "name", "description", "icon", "color", "harness_id", "team_id", "agent_id", "process_id", "workspace", "task", "task_prompt",
     "docs_path", "inputs", "on_limit", "pinned", "schedule", "schedule_enabled", "on_overlap", "on_missed", "deliver"];
   return Object.fromEntries(keys.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])) as unknown as RecipeSpec;
 }
@@ -287,15 +287,22 @@ function TaskDialog({ initial, d, onClose }: { initial: RecipeSpec; d: Schedules
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
   const agents = useQuery({ queryKey: ["agents"], queryFn: api.agents, enabled: has("standing_agents") });
   const procs = useQuery({ queryKey: ["processes"], queryFn: api.processes });
+  const pipelines = useQuery({ queryKey: ["harnesses"], queryFn: api.harnesses });
+  const pipelineList = (pipelines.data ?? []).filter((h) => h.kind === "pipeline");
   const factory = useQuery({ queryKey: ["factory-info"], queryFn: api.factory });
   const [r, setR] = useState<RecipeSpec>(() => toSpec({ ...BLANK, ...initial }));
   const [touched, setTouched] = useState(false);
   const workspaces = factory.data?.workspaces ?? [];
   const known = ["", ...workspaces.map((w) => w.abs_path)];
   const [customWs, setCustomWs] = useState(() => Boolean(initial.workspace) && !known.includes(initial.workspace));
-  const who = r.agent_id ? `agent:${r.agent_id}` : `team:${r.team_id ?? "solo"}`;
-  const setWho = (v: string) => setR(v.startsWith("agent:") ? { ...r, agent_id: v.slice(6), team_id: null } : { ...r, agent_id: null, team_id: v.slice(5) });
-  const hasTask = Boolean(r.task.trim());
+  const who = r.harness_id ? `pipeline:${r.harness_id}` : r.agent_id ? `agent:${r.agent_id}` : `team:${r.team_id ?? "solo"}`;
+  const setWho = (v: string) => setR(
+    v.startsWith("pipeline:") ? { ...r, harness_id: v.slice(9), agent_id: null, team_id: null, process_id: null }
+      : v.startsWith("agent:") ? { ...r, harness_id: null, agent_id: v.slice(6), team_id: null }
+        : { ...r, harness_id: null, agent_id: null, team_id: v.slice(5) });
+  const isPipeline = Boolean(r.harness_id);
+  // A pipeline runs without a task (it has its own inputs), so it can always be scheduled.
+  const hasTask = Boolean(r.task.trim()) || isPipeline;
   const schedule = hasTask ? (r.schedule ?? "") : "";
   const nameError = touched && !r.name.trim() ? "Give it a name" : null;
   const cronError = schedule.trim() ? cronProblem(schedule) : null;
@@ -339,15 +346,20 @@ function TaskDialog({ initial, d, onClose }: { initial: RecipeSpec; d: Schedules
             <Select id="t-who" value={who} onChange={(e) => setWho(e.target.value)}>
               <optgroup label="Teams">{(teams.data ?? []).map((t) => <option key={t.id} value={`team:${t.id}`}>{t.name}{t.id === "solo" ? " (one agent, no team)" : ""}</option>)}</optgroup>
               {(agents.data?.length ?? 0) > 0 && <optgroup label="Standing agents">{agents.data!.map((a) => <option key={a.id} value={`agent:${a.id}`}>{a.label || a.id}</option>)}</optgroup>}
-              {!teams.data?.some((t) => `team:${t.id}` === who) && !agents.data?.some((a) => `agent:${a.id}` === who) && <option value={who}>{who.split(":")[1]} (missing)</option>}
+              {pipelineList.length > 0 && <optgroup label="Pipelines (their own agents)">{pipelineList.map((h) => <option key={h.id} value={`pipeline:${h.id}`}>{h.name}</option>)}</optgroup>}
+              {!teams.data?.some((t) => `team:${t.id}` === who) && !agents.data?.some((a) => `agent:${a.id}` === who) && !pipelineList.some((h) => `pipeline:${h.id}` === who) && <option value={who}>{who.split(":")[1]} (missing)</option>}
             </Select>
           </Field>
-          <Field label="Workflow" htmlFor="t-wf">
-            <Select id="t-wf" value={r.process_id ?? ""} onChange={(e) => setR({ ...r, process_id: e.target.value || null })}>
-              <option value="">None: the lead decides how</option>
-              {(procs.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Select>
-          </Field>
+          {isPipeline ? (
+            <Field label="Workflow"><div className="flex h-9 items-center text-[13px] text-ink-2">The pipeline's own steps</div></Field>
+          ) : (
+            <Field label="Workflow" htmlFor="t-wf">
+              <Select id="t-wf" value={r.process_id ?? ""} onChange={(e) => setR({ ...r, process_id: e.target.value || null })}>
+                <option value="">None: the lead decides how</option>
+                {(procs.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            </Field>
+          )}
         </div>
         <Field label="Where" htmlFor="t-ws" hint={customWs ? "A folder on this machine." : undefined}>
           <div className="flex flex-col gap-2">
@@ -363,10 +375,10 @@ function TaskDialog({ initial, d, onClose }: { initial: RecipeSpec; d: Schedules
             {customWs && <Input mono aria-label="Folder" value={r.workspace} onChange={(e) => setR({ ...r, workspace: e.target.value })} placeholder="C:\path\to\folder" />}
           </div>
         </Field>
-        <Field label="What to do" htmlFor="t-task" hint={hasTask ? "Runs with exactly this task each time." : "Leave empty to be asked each time you start it. A scheduled task needs it."}>
+        <Field label="What to do" htmlFor="t-task" hint={isPipeline ? "Optional for a pipeline: passed as its task when it takes one." : hasTask ? "Runs with exactly this task each time." : "Leave empty to be asked each time you start it. A scheduled task needs it."}>
           <Textarea id="t-task" rows={4} value={r.task} onChange={(e) => setR({ ...r, task: e.target.value })} placeholder="Check the dependencies for known vulnerabilities and open a summary." />
         </Field>
-        {!hasTask && (
+        {!hasTask && !isPipeline && (
           <Field label="What to ask when started" htmlFor="t-prompt">
             <Input id="t-prompt" value={r.task_prompt} onChange={(e) => setR({ ...r, task_prompt: e.target.value })} placeholder="Which issue? Paste the link or describe it." />
           </Field>

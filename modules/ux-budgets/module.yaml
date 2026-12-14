@@ -1,0 +1,24 @@
+id: ux-budgets
+version: 0.1.0
+title: Budgets
+category: ux
+icon: "🧮"
+summary: Where spending stands against every limit, where it is heading this week, per-workflow limits, and what happened at the limits; warnings reach the Inbox.
+description: |
+  - **Budgets** page (Insight): today, this week, each run and each workflow's per-run limit, with
+    what remains; a forecast of the week ("at this pace the weekly limit is reached on Thursday")
+    from the burn rate of the last 72 hours, drawn against the limit; an editor for the limits, the
+    per-workflow limits and the warning share; the history of warnings, pauses (with the decision,
+    who answered and when) and stops, each linked to its run.
+  - **Budget** tab on every run: its cumulative cost over time against its run and workflow limits
+    (with approved extensions), with the moments it warned, paused or stopped.
+  - A compact budget card on Home when any limit is set.
+  - When a run passes the warning share of a limit, one Inbox notice says so (once per run for run
+    and workflow limits, once per day or week for those limits).
+  - Only coding agents that report dollars (Claude Code, Pi) count toward dollar limits. Codex
+    (tokens) and Copilot (premium requests) are shown in their own unit, never converted.
+  - Agents get the same: `factory budgets [--json] [--history] [--week 200] [--workflow tdd=25]
+    [--warn 80]`, `GET /api/m/ux-budgets/status`, `/history`, `/runs/<id>/burn`,
+    `GET|PUT /api/m/ux-budgets/limits`.
+requires: [core]
+origin: "new (factory insight: budgets beyond the Spend page)"

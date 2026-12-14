@@ -1,0 +1,46 @@
+id: feature-branch-per-work
+version: 0.1.1
+title: Branch per work
+category: feature
+icon: "🌿"
+summary: Every piece of work runs on its own git branch in its own worktree, so your checkout is never touched; when it is done you merge it, open a pull request or discard it.
+description: |
+  **How it works.** When work starts, the factory creates a branch
+  `factory/<run-id>-<slug-of-the-title>` from the current commit of every repository in the
+  workspace and checks it out in a separate worktree under `<factory>/worktrees/<run-id>`. The
+  agents work only there. When the work ends, whatever they left uncommitted is committed on that
+  branch. Then you decide, on the run's page (a **Branch** panel), on Home (**Branches waiting for
+  you**) or on the **Branches** page:
+
+  - **Merge**: merges the branch (`--no-ff`) into the branch your own checkout is on. Refused while
+    your checkout has uncommitted changes to tracked files; on a conflict the merge is undone and
+    you merge by hand.
+  - **Open pull request**: pushes the branch to `origin` and opens a pull request with `gh`
+    (the branch is pushed, the pull request is not opened, when `gh` is missing).
+  - **Discard**: deletes the branch and its worktree. This cannot be undone.
+
+  **Trade-offs.**
+  - Uncommitted changes in your checkout are **not** carried into the worktree: the work starts
+    from your last commit. Commit (or stash) what the agents should build on before you start.
+  - Nothing is pushed anywhere unless you choose *Open pull request*.
+  - A worktree is a full checkout: large repositories take disk space and a moment to create;
+    dependencies (`node_modules`, virtual environments) are not shared with your checkout, so the
+    first build in a worktree may install them again. **Clean up** removes the worktrees of merged,
+    discarded and empty work.
+  - Work that only reads (reviews, explorations) still gets a branch; it ends with no commits and
+    is shown as *No changes*.
+  - For a single piece of work you can switch off *Work on its own branch* in New work; it then
+    works directly in your checkout.
+
+  **For agents** (parity with the screens): `GET /api/m/feature-branch-per-work/branches`,
+  `GET /api/m/feature-branch-per-work/runs/<run>`, `POST …/runs/<run>/merge|pr|discard`,
+  `POST …/cleanup`; CLI `factory branches [--json]`,
+  `factory branch merge|pr|discard <run-id>`, `factory branch cleanup`.
+requires: [core]
+conflicts: []
+kernel_features: [branches]
+inserts: []
+questions: []
+python_dependencies: []
+coding_agents: []
+origin: new (kernel branch-per-work mechanism, swarm/branches.py)

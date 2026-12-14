@@ -1,0 +1,13 @@
+{%- if (a.location or "project") == "factory" -%}
+# Architecture decision records
+
+The significant decisions about this system, one record each, never rewritten: a changed decision
+is a new record that supersedes the old one. Kept in the factory (private to it). Create one with
+`factory adr new "<title>"`; the template is `knowledge/decision-record-template.md`, the rules
+`rules/adr.md`.
+
+<!-- adr-index:start -->
+| ADR | Title | Status | Date |
+|---|---|---|---|
+<!-- adr-index:end -->
+{%- endif %}

@@ -92,7 +92,7 @@ function heading(it: InboxEntryFull): string {
     case "delivered": return "Work finished";
     case "schedule": return "Schedule";
     case "due": return "Backlog item due";
-    case "spend": return "Spend limit reached";
+    case "spend": return "Spending";
     default: return stepName(it.kind);
   }
 }

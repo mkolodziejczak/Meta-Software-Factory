@@ -1,0 +1,1 @@
+{{ {"ignore": a.ignore or [], "allow_major": a.allow_major | default(false), "max_batches": a.max_batches or 8, "include_dev": a.include_dev if a.include_dev is not none else true, "_about": "Policy of the dependency_updates pipeline (module workflow-dependency-updates). Edit it here; the options of a run override it."} | tojson(indent=2) }}

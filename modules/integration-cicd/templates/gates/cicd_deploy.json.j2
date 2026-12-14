@@ -1,0 +1,1 @@
+{{ {"deploy_staging_command": a.deploy_staging_command or "", "smoke_staging_command": a.smoke_staging_command or "", "deploy_production_command": a.deploy_production_command or "", "smoke_production_command": a.smoke_production_command or "", "rollback_command": a.rollback_command or ""} | tojson(indent=1) }}

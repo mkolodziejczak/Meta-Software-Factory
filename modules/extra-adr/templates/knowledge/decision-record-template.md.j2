@@ -1,0 +1,60 @@
+{%- if (a.template or "nygard") == "madr" -%}
+---
+status: proposed
+date: YYYY-MM-DD
+---
+
+# TITLE
+
+## Context and Problem Statement
+
+What is the problem, and why does it need a decision now? Two or three sentences, with a link to
+the plan, spec or issue it came from.
+
+## Considered Options
+
+- An option
+- Another option
+
+## Decision Outcome
+
+Chosen option: "An option", because it is the only one that meets the drivers above.
+
+### Consequences
+
+- Good, because ...
+- Bad, because ...
+
+## More Information
+
+- The plan, spec or issue this decision came from.
+{%- else -%}
+# NNNN. TITLE
+
+Date: YYYY-MM-DD
+
+## Status
+
+Proposed
+
+## Context
+
+What is the issue that motivates this decision? The forces at play (technical, product, team,
+cost), stated as facts. Link the plan, spec or issue it came from.
+
+## Decision
+
+What we will do, in full sentences and active voice: "We will ...".
+
+## Consequences
+
+What becomes easier and what becomes harder because of this decision: risks, costs, follow-up work.
+
+## Alternatives considered
+
+- **An option**: what it is, and why it was not chosen.
+
+## Links
+
+- The plan, spec or issue this decision came from.
+{%- endif %}

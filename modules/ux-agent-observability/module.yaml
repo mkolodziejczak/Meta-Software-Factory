@@ -1,0 +1,23 @@
+id: ux-agent-observability
+version: 0.1.0
+title: Agent observability
+category: ux
+icon: "🔭"
+summary: See what the agents do and how well, per role, coding agent and model, with a timeline of every run's sessions and the sessions working right now.
+description: |
+  - **Agents** page (Insight): per role, per coding agent and per model, how many sessions ran, how
+    many succeeded, how long they took (median and slowest tenth), what a session costs in the unit
+    the coding agent reports (dollars, tokens or premium requests; never converted), tool calls per
+    session, tool errors, retries, usage-limit waits and questions asked. The tool mix, the latest
+    tool errors, and the slowest and most expensive sessions, each linked to its run. Select a role
+    for its trend and recent sessions.
+  - **Timeline** tab on every run: a lane per role and one for checks; every agent session and check
+    is a bar from start to end, coloured by outcome, so parallel work and waiting are visible.
+  - **Live sessions** beside a running run's overview: which agents work right now and their latest
+    tool calls.
+  - Everything is computed from the run folders, so it covers runs from before the module was
+    added. Agents get the same numbers with `factory agents-stats [--period 30d] [--role R]
+    [--run ID] [--json]` and `GET /api/m/ux-agent-observability/stats`, `/roles/<role>`,
+    `/runs/<id>/timeline`, `/runs/<id>/live`, `/live`.
+requires: [core]
+origin: "new (factory insight: agent observability)"

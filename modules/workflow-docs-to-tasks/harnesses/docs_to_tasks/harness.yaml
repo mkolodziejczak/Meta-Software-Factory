@@ -1,0 +1,119 @@
+id: docs_to_tasks
+name: Docs to tasks
+version: 1
+description: >-
+  Splits documentation (a spec, PRDs, design docs) into agent-sized tasks on the factory's board.
+  An inventory of every document and section, an analyst who writes the split (epics, tasks with
+  testable acceptance criteria, references to the sections they come from, dependencies, estimates,
+  a suggested workflow), a deterministic check, a reviewer who compares the split with the
+  documents and revises it, the check again, then the tasks land in Backlog. Re-running on the
+  same documentation updates the cards instead of duplicating them and never touches started ones.
+icon: "🗂️"
+color: "#7c3aed"
+tags: [planning, board, docs]
+notes: |
+  Read-only on the product: the agents write only into the run folder. The install step writes
+  knowledge/board/board.json (merging by task id). The check (gates/docs_to_tasks_validate.py)
+  sends a malformed split back to the agent that wrote it, with every problem listed.
+
+inputs:
+  - name: docs_path
+    kind: path
+    label: Documentation
+    help: A spec file, or a folder of documentation (Markdown, text, reStructuredText). Relative to the workspace.
+    required: true
+  - name: granularity
+    kind: choice
+    label: Task size
+    choices: [coarse, normal, fine]
+    default: normal
+    help: coarse gives a few large tasks per feature area; normal one task per capability a person can check; fine many small tasks, each verifiable on its own.
+  - name: notes
+    kind: text
+    label: Anything the analyst should know (optional)
+    required: false
+    help: Parts to leave out, an order you want, constraints not written in the documents.
+
+defaults:
+  timeout_s: 3600
+  allowed_tools: [Read, Write, Bash, Glob, Grep]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  docs_analyst:
+    id: docs_analyst
+    brief: agents/docs_analyst.md
+    label: Analyst
+    description: Reads every document and splits it into epics and agent-sized tasks with testable acceptance criteria, doc references and dependencies.
+    color: "#7c3aed"
+    icon: "🧩"
+  docs_reviewer:
+    id: docs_reviewer
+    brief: agents/docs_reviewer.md
+    label: Reviewer
+    description: Checks the split against the documents (missed requirements, tasks too big, wrong dependencies, untestable criteria) and revises it.
+    color: "#be123c"
+    icon: "🔍"
+
+artifacts:
+  inventory:    {id: inventory,    kind: json,     path: docs_to_tasks/inventory.json,     description: "Documents with their sections, the factory's workflows, the cards already on the board"}
+  inventory_md: {id: inventory_md, kind: markdown, path: docs_to_tasks/inventory.md,       description: The inventory in readable form}
+  tasks:        {id: tasks,        kind: json,     path: docs_to_tasks/tasks.json,         description: "The split: {epics, tasks, coverage, not_actionable, open_questions}"}
+  split_notes:  {id: split_notes,  kind: markdown, path: docs_to_tasks/split_notes.md,     summary: true, description: How the analyst split the documentation, and what it could not decide}
+  review:       {id: review,       kind: markdown, path: docs_to_tasks/review.md,          summary: true, description: What the reviewer found and changed}
+
+phases:
+  - id: inventory
+    type: gate
+    label: List the documents
+    run: ../../gates/docs_to_tasks_scan.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [inventory, inventory_md]
+    timeout_s: 300
+
+  - id: plan
+    type: agent
+    label: Split into tasks
+    agent: docs_analyst
+    produces: [tasks, split_notes]
+    context: {docs: true, prior_summaries: false, artifacts: [inventory_md], board: false}
+
+  - id: check_split
+    type: gate
+    label: Check the split
+    run: ../../gates/docs_to_tasks_validate.py
+    interpreter: [python]
+    on_fail: retry_previous
+    max_retries: 3
+    timeout_s: 300
+
+  - id: review
+    type: agent
+    label: Review against the documents
+    agent: docs_reviewer
+    produces: [review]
+    context: {docs: true, prior_summaries: true, artifacts: [inventory_md, tasks], board: false}
+
+  - id: check_review
+    type: gate
+    label: Check the revised split
+    run: ../../gates/docs_to_tasks_validate.py
+    interpreter: [python]
+    on_fail: retry_previous
+    max_retries: 2
+    timeout_s: 300
+
+  - id: install
+    type: gate
+    label: Put the tasks on the board
+    run: ../../gates/docs_to_tasks_install.py
+    interpreter: [python]
+    on_fail: halt
+    resumable: false
+    timeout_s: 300

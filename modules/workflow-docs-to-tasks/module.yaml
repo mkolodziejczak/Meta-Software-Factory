@@ -1,0 +1,52 @@
+id: workflow-docs-to-tasks
+version: 0.1.0
+title: Docs to tasks
+category: workflow
+icon: "🗂️"
+summary: Point the factory at your documentation (a spec, PRDs, design docs) and it splits it into agent-sized tasks with testable acceptance criteria, laid out on a Kanban board where you, or the autopilot, start each card as work.
+description: |
+  - Pipeline **Docs to tasks** (`harnesses/docs_to_tasks`): an inventory step lists every
+    document with its sections and the factory's workflows; an **analyst** reads every document
+    and writes `tasks.json` (epics and tasks, each with acceptance criteria, references to the
+    document sections it comes from, dependencies, an estimate, labels and a suggested workflow,
+    plus a coverage map and open questions); a deterministic **check** validates it (unique ids,
+    dependencies that exist and form no cycle, at least one testable acceptance criterion and one
+    existing document reference per task, every document covered or listed as not actionable, no
+    vague task); a **reviewer** checks the split against the documents and revises it; the check
+    runs again; then the tasks are **merged onto the board**: new cards land in Backlog, cards
+    with the same id are updated, cards already started are never touched.
+    Inputs: documentation path, granularity (coarse / normal / fine), notes.
+  - **Board** (`knowledge/board/board.json`, project knowledge that survives run cleanup):
+    columns Backlog, Ready, In progress, Review, Done, plus a Blocked marker. Starting a card
+    launches its workflow with a task built from the card; when the work finishes the card moves
+    to Review (or straight to Done with *auto-done*), and back to Ready, marked failed, when it
+    fails. A card whose dependencies are not done does not start unless forced.
+  - **Autopilot** (off by default): starts Ready cards whose dependencies are done, in board
+    order, up to N at a time. It stops itself when a card fails twice or a launch is refused
+    (budgets, missing workflow), and says why.
+  - **API** `/api/m/workflow-docs-to-tasks/…` and **CLI** `factory board list | show <id> | add |
+    move <id> <column> | start <id> | import <docs_path> | autopilot on|off`.
+  - **Studio**: a **Board** page (drag and drop, or *Move to…* from the keyboard; filters by
+    epic, label and text; a card drawer where every field is editable; *Import from
+    documentation*; the autopilot switch) and a Board card on Home.
+requires: [core]
+conflicts: []
+suggest_when:
+  situation: [greenfield]
+kernel_features: []
+inserts: []
+questions:
+  - id: granularity
+    label: How finely documentation is split by default
+    kind: choice
+    choices: [coarse, normal, fine]
+    default: normal
+    help: coarse gives a few large tasks per feature area, fine gives many small ones that each can be verified on their own.
+  - id: auto_done
+    label: Move a card to Done as soon as its work completes
+    kind: bool
+    default: false
+    help: Off, finished work waits in Review until you confirm it.
+python_dependencies: []
+coding_agents: []
+origin: new (documentation splitter and Kanban board for agent work)

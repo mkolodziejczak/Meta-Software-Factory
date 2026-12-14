@@ -1,0 +1,65 @@
+id: workflow-dependency-updates
+version: 0.1.1
+title: Dependency updates
+category: workflow
+icon: "📦"
+summary: Keeps dependencies current safely. Lists outdated packages and advisories with each ecosystem's own tool, updates them in batches by risk behind the regression floor, reverts what keeps failing, and reports.
+description: |
+  Pipeline **Update dependencies** (`dependency_updates`):
+
+  1. **Scan** (gate `deps_scan.py`): per surface (Configure's build status, else the workspace's
+     manifests) the ecosystem's own tool lists what is outdated - `npm|pnpm|yarn outdated`,
+     `uv pip list --outdated` (or the project's venv pip), `go list -m -u`, `cargo outdated`,
+     `dart|flutter pub outdated`, `dotnet list package --outdated`, `composer outdated`, Maven
+     versions and the Gradle versions plugin (best effort) - and the audit tools list advisories.
+     Normalised into `outdated.json`.
+  2. **Plan** (gate `deps_plan.py`): security fixes first, then patch and minor updates per
+     ecosystem, then each major alone; the ignore list, *allow_major* and *max_batches* apply.
+     `batches.json` lists every batch, and every package not planned with the reason.
+  3. **Per batch**, one at a time: snapshot of the manifests and lockfiles, the **updater** applies
+     the batch with the project's tool (reads changelogs and migration notes, fixes breaking
+     changes), the **regression floor** (retried twice), and a check that the manifest and
+     lockfile really changed as planned. A batch that keeps failing is reverted from the snapshot
+     and listed as skipped with the reason.
+  4. **After**: security re-scan (advisories before and after), cold smoke, and the **report**:
+     what was updated, what was skipped and why, the breaking changes handled, follow-ups.
+
+  Recipe **Weekly dependency updates** starts the pipeline. It has no schedule; with Schedules in
+  the factory, give it one (for example Mondays 07:00) on the Schedules page.
+
+  Project → **Dependencies** shows the last scan per ecosystem (outdated by risk, advisories) with
+  *Update dependencies*; a run of the pipeline has an **Updates** tab (batches, packages current to
+  target, skipped with reasons). The same data: `GET /api/m/workflow-dependency-updates/latest`,
+  `GET …/runs/<run id>`, `factory deps` and `factory deps show <run id>`; `factory deps update`
+  starts the pipeline.
+
+  Install the ecosystem tools on the machine that runs the factory (`cargo-outdated`,
+  `pip-audit`, `govulncheck`, `cargo-audit`) for full coverage; what is missing is reported, never
+  guessed.
+requires: [core]
+conflicts: []
+kernel_features: [recipes]
+questions:
+  - id: ignore
+    label: Never update these packages
+    kind: list
+    default: []
+    help: "Package names or patterns (@types/*), optionally ecosystem-prefixed (npm:react), or name@major to hold back only its majors."
+  - id: allow_major
+    label: Update to new major versions
+    kind: bool
+    default: false
+    help: Off, majors are listed as skipped (the newest version within the current range is used when there is one). A security fix that needs a major is still planned, alone. A run can include majors in its options.
+  - id: max_batches
+    kind: int
+    label: At most this many update batches per run
+    default: 8
+    help: What does not fit is planned again on the next run.
+  - id: include_dev
+    kind: bool
+    label: Update development dependencies too
+    default: true
+inserts: []
+python_dependencies: []
+coding_agents: []
+origin: Meta Software Factory (dependency maintenance); audit detection from gate-security-scan

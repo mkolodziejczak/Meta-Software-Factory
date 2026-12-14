@@ -31,6 +31,8 @@ class RecipeSpec(BaseModel):
     team_id: str | None = None
     agent_id: str | None = None
     process_id: str | None = None
+    # A pipeline instead of a team: runs it with its own fixed agents (task optional).
+    harness_id: str | None = None
     workspace: str = Field(default="", description="Empty = the lead agent's home, or ask")
     task: str = Field(default="", description="Fixed task text; empty = ask when run")
     task_prompt: str = Field(default="", description="What to ask for when task is empty")
@@ -56,6 +58,8 @@ class RecipeSpec(BaseModel):
 
     @property
     def who(self) -> str:
+        if self.harness_id:
+            return f"pipeline:{self.harness_id}"
         if self.agent_id:
             return f"agent:{self.agent_id}"
         return f"team:{self.team_id or 'solo'}"

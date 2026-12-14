@@ -30,6 +30,8 @@ export interface RunTab {
   id: string;
   label: string;
   component: ComponentType<{ runId: string; run: RunView }>;
+  /** Show the tab only on runs this returns true for (e.g. runs of one workflow). Default: every run. */
+  when?: (run: RunView) => boolean;
 }
 
 export interface Panel {

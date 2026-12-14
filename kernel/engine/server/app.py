@@ -1592,9 +1592,16 @@ recipes_lib = RecipeLibrary(recipes_root())
 def _recipe_json(r: RecipeSpec) -> dict[str, Any]:
     d = r.model_dump(mode="json")
     d["who"] = r.who
-    team = agents_lib.get(r.agent_id) if r.agent_id else teams_lib.get(r.team_id or "solo")
-    d["who_name"] = (getattr(team, "label", None) or getattr(team, "name", None) or r.who) if team else f"{r.who} (missing)"
-    d["who_icon"] = getattr(team, "icon", None) if team else None
+    if r.harness_id:
+        try:
+            entry = library.get(r.harness_id)
+            d["who_name"], d["who_icon"] = entry.spec.name, entry.spec.icon
+        except RegistryError:
+            d["who_name"], d["who_icon"] = f"{r.harness_id} (missing)", None
+    else:
+        team = agents_lib.get(r.agent_id) if r.agent_id else teams_lib.get(r.team_id or "solo")
+        d["who_name"] = (getattr(team, "label", None) or getattr(team, "name", None) or r.who) if team else f"{r.who} (missing)"
+        d["who_icon"] = getattr(team, "icon", None) if team else None
     proc = procs_lib.get(r.process_id) if r.process_id else None
     d["process_name"] = proc.name if proc else None
     d["runs"] = sum(1 for x in db.runs(limit=2000) if (x.get("inputs") or {}).get("_recipe") == r.id)
@@ -1651,6 +1658,16 @@ def run_recipe(rid: str, body: RecipeRun) -> dict[str, Any]:
 
 def _run_recipe(r: RecipeSpec, task: str | None, workspace: str | None, *, trigger: str) -> dict[str, Any]:
     task = (task or r.task or "").strip()
+    if r.harness_id:
+        # A pipeline: its own inputs (a task only when it takes one).
+        inputs = {**r.inputs, "_recipe": r.id, "_trigger": trigger}
+        if task:
+            inputs["task"] = task
+        if r.docs_path:
+            inputs["docs_path"] = r.docs_path
+        name = r.name if not task else f"{r.name}: {task.splitlines()[0][:70]}"
+        return _launch(LaunchRun(harness_id=r.harness_id, workspace=workspace or r.workspace or "", inputs=inputs, on_limit=r.on_limit,
+                                 title=f"{r.icon + ' ' if r.icon else ''}{name}"))
     if not task:
         raise HTTPException(422, "this recipe needs a task")
     inputs = {**r.inputs, "task": task, "_recipe": r.id, "_trigger": trigger}
@@ -1762,7 +1779,7 @@ def fire_due_recipes(now: datetime | None = None) -> list[str]:
         if _fire(r, entry):
             fired.append(rid)
         _save_schedules_state(st)
-    scheds = {r.id: r.schedule for r in recipes_lib.list() if r.schedule.strip() and r.schedule_enabled and r.task.strip()}
+    scheds = {r.id: r.schedule for r in recipes_lib.list() if r.schedule.strip() and r.schedule_enabled and (r.task.strip() or r.harness_id)}
     for d in schedule_mod.due(scheds, {k: v.get("last_fired", "") for k, v in st.items()}, now, settings.timezone):
         r = recipes_lib.get(d.id)
         if r is None:

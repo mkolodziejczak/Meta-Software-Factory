@@ -1,0 +1,160 @@
+id: ci_fix
+name: Fix CI
+version: 1
+description: >-
+  Makes a red CI pipeline green. Reads the failing jobs' logs, reproduces the failure locally with
+  the project's commands, fixes the cause in the branch's own checkout, keeps every test that
+  passed before passing, pushes the fix (only with permission or your approval) and waits for
+  the new CI run. Up to three rounds.
+icon: "🩺"
+color: "#b91c1c"
+tags: [ci, fix]
+notes: |
+  The target is a branch name, or the id of a work run that ran on its own branch (Fix CI on
+  that run's page fills it in). Empty means the branch checked out in the workspace. Start it
+  without "Work on its own branch" so the fix lands on the branch that is red.
+
+inputs:
+  - name: target
+    kind: string
+    label: Branch or work id
+    help: The branch whose CI is red, or the id of a work run whose branch it is. Empty = the branch checked out in the workspace.
+    required: false
+  - name: push
+    kind: bool
+    label: Push the fix without asking
+    help: Off = the factory asks you before it pushes each fix.
+    default: false
+  - name: notes
+    kind: text
+    label: Anything the fixer should know (optional)
+    required: false
+
+defaults:
+  timeout_s: 5400
+  allowed_tools: [Read, Write, Edit, Bash, Glob, Grep]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  ci_fixer:
+    id: ci_fixer
+    brief: agents/ci_fixer.md
+    label: CI fixer
+    description: Reads the failing CI logs, reproduces the failure locally and fixes its cause in the branch, without weakening any check.
+    color: "#b91c1c"
+    icon: "🩺"
+  ci_push_approver:
+    id: ci_push_approver
+    brief: agents/ci_push_approver.md
+    label: Push approval
+    description: Shows the person the fix and asks for approval before it is pushed.
+    color: "#7c3aed"
+    icon: "✋"
+    timeout_s: 1800
+  ci_fix_reporter:
+    id: ci_fix_reporter
+    brief: agents/ci_fix_reporter.md
+    label: Report
+    description: The honest account of what failed, what was changed, and whether CI is green now.
+    color: "#334155"
+    icon: "📄"
+    timeout_s: 1200
+
+artifacts:
+  ci_target:     {id: ci_target,     kind: json,     path: ci/target.json,       description: "Where the fix happens: {target, kind, repos: [{id, repo, path, branch, provider}]}"}
+  build_status:  {id: build_status,  kind: json,     path: ci/build_status.json, required: false, description: The project's build and test commands pointed at the fix folder}
+  ci_failures:   {id: ci_failures,   kind: markdown, path: ci/failures.md,       description: The failing CI runs and jobs with log excerpts; full logs under ci/logs/}
+  fix_summary:   {id: fix_summary,   kind: markdown, path: "ci/round-{round}/fix_summary.md", summary: true, description: What the fixer found, changed and verified in this round}
+  ci_fix_report: {id: ci_fix_report, kind: markdown, path: ci/report.md,         summary: true, description: The final report}
+
+phases:
+  - id: target
+    type: gate
+    label: Find the branch
+    run: ../../gates/cicd_target.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [ci_target, build_status]
+    timeout_s: 600
+
+  - id: fetch_logs
+    type: gate
+    label: Read the CI failures
+    run: ../../gates/cicd_fetch_logs.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [ci_failures]
+    timeout_s: 2100
+
+  - id: fix_loop
+    type: until
+    label: Fix until CI is green
+    when: "vars.ci_red"
+    until: "vars.ci_green or vars.ci_stopped"
+    max_rounds: 3
+    stop_on_no_progress: false
+    body:
+      - id: fix
+        type: agent
+        agent: ci_fixer
+        produces: [fix_summary]
+        context:
+          docs: false
+          prior_summaries: true
+          artifacts: [ci_target, ci_failures, build_status]
+          extra: |
+            Round {round} of at most 3. Fix the failures listed in ci_failures. In round 2 and later,
+            they are the failures of the CI run of your previous fix.
+      - id: regression_floor
+        type: gate
+        label: Regression floor
+        run: ../../gates/regression_floor.py
+        interpreter: [python]
+        on_fail: retry_previous
+        max_retries: 2
+      - id: approve_push
+        type: agent
+        agent: ci_push_approver
+        when: "not inputs.push"
+        context:
+          docs: false
+          prior_summaries: true
+          artifacts: [ci_target]
+      - id: push
+        type: gate
+        label: Push the fix
+        run: ../../gates/cicd_push.py
+        args: [approve_push]
+        interpreter: [python]
+        on_fail: continue
+        timeout_s: 900
+      - id: ci_watch
+        type: gate
+        label: Wait for CI
+        run: ../../gates/ci_watch.py
+        interpreter: [python]
+        when: "not vars.ci_stopped"
+        on_fail: continue
+        timeout_s: 2400
+
+  - id: report
+    type: agent
+    agent: ci_fix_reporter
+    produces: [ci_fix_report]
+    context:
+      docs: false
+      prior_summaries: true
+      artifacts: [ci_target, ci_failures]
+
+  - id: outcome
+    type: gate
+    label: CI is green
+    run: ../../gates/cicd_verdict.py
+    args: [fix]
+    interpreter: [python]
+    on_fail: halt

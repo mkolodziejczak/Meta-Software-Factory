@@ -57,7 +57,7 @@ export default function RunPage() {
     { id: "checks", label: "Checks", count: checks.data?.length || undefined },
     { id: "conversation", label: "Conversation", count: conversation.data?.messages.length || undefined },
     { id: "agents", label: "Agents", count: sessions.data?.length || undefined },
-    ...MODULE_TABS.map((m) => ({ id: `m:${m.id}`, label: m.label.charAt(0).toUpperCase() + m.label.slice(1) })),
+    ...MODULE_TABS.filter((m) => !m.when || (r ? m.when(r) : false)).map((m) => ({ id: `m:${m.id}`, label: m.label.charAt(0).toUpperCase() + m.label.slice(1) })),
   ];
   const openSession = (i: number) => { setSession(i); setTab("agents"); };
 

@@ -124,11 +124,39 @@ class CmdResult:
     timed_out: bool = False
 
 
+def project_env() -> dict[str, str]:
+    """The environment for the PROJECT's commands: without the factory engine's own Python
+    environment (gates run inside it), so `uv`, `pip`, `python` see the project's, not the engine's."""
+    env = dict(os.environ)
+    venv = env.pop("VIRTUAL_ENV", None)
+    for k in ("PYTHONHOME", "PYTHONPATH", "UV_PROJECT_ENVIRONMENT", "CONDA_PREFIX", "SWARM_GATE_CONTEXT"):
+        env.pop(k, None)
+    exe_dir = str(Path(sys.executable).parent)
+    parts = env.get("PATH", "").split(os.pathsep)
+    drop = {exe_dir.lower()}
+    if venv:
+        drop |= {str(Path(venv) / d).lower() for d in ("Scripts", "bin")}
+    env["PATH"] = os.pathsep.join(p for p in parts if p and p.rstrip("\\/").lower() not in drop)
+    return env
+
+
+def resolve_executable(argv: list[str], env: dict[str, str]) -> list[str]:
+    """Windows: `npm`, `npx`, `pnpm`, `yarn`… are `.cmd` shims a bare name cannot launch."""
+    if not argv or os.name != "nt" or Path(argv[0]).suffix:
+        return argv
+    import shutil  # noqa: PLC0415
+
+    found = shutil.which(argv[0], path=env.get("PATH"))
+    return [found, *argv[1:]] if found else argv
+
+
 def run_cmd(repo: str, argv: list[str], cwd: str | None, timeout_s: int) -> CmdResult:
+    env = project_env()
     try:
         proc = subprocess.run(
-            resolve_bash(argv),
+            resolve_executable(resolve_bash(argv), env),
             cwd=cwd or None,
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
