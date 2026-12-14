@@ -57,6 +57,8 @@ from swarm.registry import Library, RegistryError, load_spec
 from swarm.runner import Runner, create_run, prepare_inputs
 from swarm.spec import HarnessSpec
 from swarm.state import RunState, utc_now
+from swarm import factory as factory_mod
+from swarm import modules as modules_mod
 
 ROOT = Path(__file__).resolve().parents[2]
 LIBRARY_DIR = Path(os.getenv("SWARM_LIBRARY", ROOT / "harnesses"))
@@ -64,6 +66,13 @@ RUNS_DIR = Path(os.getenv("SWARM_RUNS", ROOT / "runs"))
 DB_PATH = Path(os.getenv("SWARM_DB", RUNS_DIR / "swarm.db"))
 STUDIO_DIST = Path(os.getenv("SWARM_STUDIO_DIST", ROOT / "studio" / "dist"))
 SETTINGS_PATH = Path(os.getenv("SWARM_SETTINGS", RUNS_DIR / "settings.json"))
+FACTORY = factory_mod.config()
+if not SETTINGS_PATH.exists() and FACTORY.settings:
+    # A factory's first start: the defaults it was generated with become its settings.
+    try:
+        settings_mod.save(SETTINGS_PATH, settings_mod.Settings.model_validate(FACTORY.settings))
+    except Exception as _exc:  # noqa: BLE001
+        print(f"factory settings ignored: {_exc}", file=sys.stderr)
 settings = settings_mod.load(SETTINGS_PATH)
 SCHEDULES_PATH = RUNS_DIR / "schedules.json"
 
@@ -91,7 +100,7 @@ def _apply_settings_env() -> None:
 _apply_settings_env()
 MAX_CONCURRENT_RUNS = int(os.getenv("SWARM_MAX_RUNS", str(settings.max_concurrent_runs)))
 
-app = FastAPI(title="Swarm Studio", version="0.1.0")
+app = FastAPI(title=FACTORY.name, version="0.1.0")
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
@@ -151,6 +160,8 @@ def _offer(q: asyncio.Queue[str], payload: str) -> None:
 hub = LiveHub()
 bus.subscribe(db.insert_event)
 bus.subscribe(hub.on_event)
+MODULES = modules_mod.load()
+bus.subscribe(MODULES.emit)
 
 
 def _on_question_event(e: Event) -> None:
@@ -334,7 +345,8 @@ async def _sync_loop() -> None:
                 continue
         if tick % 12 == 0:  # every minute
             try:
-                fire_due_recipes()
+                if factory_mod.has("schedules"):
+                    fire_due_recipes()
             except Exception:  # noqa: BLE001
                 pass
             try:
@@ -342,7 +354,8 @@ async def _sync_loop() -> None:
             except Exception:  # noqa: BLE001
                 pass
             try:
-                backlog_due_lines()
+                if factory_mod.has("backlog"):
+                    backlog_due_lines()
             except Exception:  # noqa: BLE001
                 pass
         if tick % 720 == 0:  # hourly
@@ -369,9 +382,18 @@ async def _startup() -> None:
     load_custom(LIBRARY_DIR)
     asyncio.create_task(_sync_loop())
     try:
-        _start_slack()
+        if factory_mod.has("slack"):
+            _start_slack()
     except Exception as exc:  # noqa: BLE001
         print(f"Slack Socket Mode not started: {exc}", file=sys.stderr)
+    for m in MODULES.all():
+        for fn in m.startup:
+            try:
+                res = fn()
+                if asyncio.iscoroutine(res):
+                    asyncio.create_task(res)
+            except Exception:  # noqa: BLE001
+                MODULES.errors[m.id] = traceback.format_exc(limit=3)
     try:
         run_cleanup()
     except Exception:  # noqa: BLE001
@@ -663,6 +685,9 @@ def _launch(body: LaunchRun, on_done: Any = None) -> dict[str, Any]:
         raise HTTPException(422, "team_id or harness_id is required")
 
     workspace = (body.workspace or "").strip()
+    if not workspace and not lead_home(spec):
+        dflt = factory_mod.config().default_workspace()
+        workspace = str(dflt) if dflt else ""
     if not workspace:
         home = lead_home(spec)
         if not home:
@@ -2337,7 +2362,56 @@ def system_info() -> dict[str, Any]:
         "inbox": db.inbox_counts(),
         "scheduler": scheduler.snapshot(),
         "api_key_present": bool(os.getenv("ANTHROPIC_API_KEY")),
+        "factory": _factory_json(),
     }
+
+
+def _factory_json() -> dict[str, Any]:
+    cfg = factory_mod.config()
+    default_ws = cfg.default_workspace()
+    return {
+        "id": cfg.id,
+        "name": cfg.name,
+        "kind": cfg.kind,
+        "description": cfg.description,
+        "root": str(factory_mod.root()),
+        "kernel_version": cfg.kernel_version,
+        "features": cfg.features,
+        "workspaces": [{**w.model_dump(), "abs_path": str(p), "exists": p.exists()} for w, p in cfg.workspace_paths()],
+        "default_workspace": str(default_ws) if default_ws else None,
+        "modules": MODULES.describe(),
+        "theme": cfg.theme,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Modules: their settings, and their routers under /api/m/<id>
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/factory")
+def factory_info() -> dict[str, Any]:
+    return _factory_json()
+
+
+@app.get("/api/modules/settings")
+def get_module_settings() -> dict[str, Any]:
+    return {"values": modules_mod.module_settings(), "schemas": {m.id: m.settings_schema for m in MODULES.all() if m.settings_schema}}
+
+
+@app.put("/api/modules/{module_id}/settings")
+def put_module_settings(module_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return modules_mod.save_module_settings(module_id, body)
+    except KeyError as exc:
+        raise HTTPException(404, f"module {module_id} not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+for _m in MODULES.all():
+    for _router in _m.routers:
+        app.include_router(_router, prefix=f"/api/m/{_m.id}")
 
 
 # ---------------------------------------------------------------------------

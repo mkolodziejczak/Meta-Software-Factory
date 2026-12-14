@@ -7,10 +7,13 @@ import { api } from "../lib/api";
 import { CopyId, NewItemDialog } from "../components/ui";
 import { AgentsPanel } from "./Agents";
 
+import { useFeatures } from "../modules/registry";
+
 export default function TeamsPage({ tab: initial }: { tab?: "teams" | "agents" } = {}) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [params] = useSearchParams();
+  const has = useFeatures();
   const [tab, setTab] = useState<"teams" | "agents">(initial ?? (params.get("tab") === "agents" ? "agents" : "teams"));
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
   const agents = useQuery({ queryKey: ["agents"], queryFn: api.agents });
@@ -21,7 +24,7 @@ export default function TeamsPage({ tab: initial }: { tab?: "teams" | "agents" }
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-5">
         <div className="tabs" role="tablist">
           <div role="tab" aria-selected={tab === "teams"} className={clsx("tab", tab === "teams" && "active")} onClick={() => setTab("teams")}>Teams · {teams.data?.length ?? "…"}</div>
-          <div role="tab" aria-selected={tab === "agents"} className={clsx("tab", tab === "agents" && "active")} onClick={() => setTab("agents")}>Standing agents · {agents.data?.length ?? "…"}</div>
+          {has("standing_agents") && <div role="tab" aria-selected={tab === "agents"} className={clsx("tab", tab === "agents" && "active")} onClick={() => setTab("agents")}>Standing agents · {agents.data?.length ?? "…"}</div>}
         </div>
         <div className="ml-auto">
           {tab === "teams" && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={14} /> New team</button>}

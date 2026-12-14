@@ -16,6 +16,7 @@ import RunMonitor from "./pages/RunMonitor";
 import ChatPage from "./pages/Chat";
 import RecipesPage from "./pages/Recipes";
 import SettingsPage from "./pages/Settings";
+import { collect, useFeatures } from "./modules/registry";
 
 export default function App() {
   const sys = useQuery({ queryKey: ["system"], queryFn: api.system, refetchInterval: 10000 });
@@ -25,28 +26,39 @@ export default function App() {
   const needsYou = sys.data?.inbox?.needs_you ?? 0;
   const unread = sys.data?.inbox?.unread ?? 0;
   const queued = sys.data?.scheduler.queued.length ?? 0;
+  const has = useFeatures();
+  const name = sys.data?.factory?.name ?? "Factory";
+  const navItems = collect("nav");
+  const mainNav = navItems.filter((n) => (n.section ?? "main") === "main").sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+  const bottomNav = navItems.filter((n) => n.section === "bottom");
+  const shell = collect("shell");
+  const routes = collect("routes");
   return (
     <div className="flex h-full">
       <aside className="flex w-[220px] shrink-0 flex-col border-r border-line bg-panel">
         <div className="flex h-12 items-center gap-2 px-4 text-[13px] font-semibold tracking-tight">
-          <Boxes size={16} className="text-accent" /> Swarm Studio
+          <Boxes size={16} className="text-accent" /> <span className="truncate" title={sys.data?.factory?.description || name}>{name}</span>
         </div>
         <div className="px-3 pb-3">
           <button className="btn btn-primary w-full justify-center py-2 text-[13px]" onClick={() => nav("/launch?start=1")}>
-            <Sparkles size={14} /> Start a swarm
+            <Sparkles size={14} /> Give it work
           </button>
-          <div className="mt-1 px-1 text-[10.5px] text-ink-3">A lead, no fixed team or process — it figures it out.</div>
+          <div className="mt-1 px-1 text-[10.5px] text-ink-3">Describe the work; the lead organises it.</div>
         </div>
         <nav className="flex flex-col gap-0.5 px-2">
           <Item to="/" icon={<Users size={15} />} label="Teams" exact />
           <Item to="/processes" icon={<ListOrdered size={15} />} label="Processes" />
-          <Item to="/chat" icon={<MessageSquare size={15} />} label="Threads" />
-          <Item to="/recipes" icon={<BookmarkCheck size={15} />} label="Recipes" />
+          {has("chat") && <Item to="/chat" icon={<MessageSquare size={15} />} label="Threads" />}
+          {has("recipes") && <Item to="/recipes" icon={<BookmarkCheck size={15} />} label="Recipes" />}
           <Item to="/runs" icon={<Activity size={15} />} label="Runs" badge={active ? String(active) : undefined} />
-          <Item to="/backlog" icon={<ListTodo size={15} />} label="Backlog" />
+          {has("backlog") && <Item to="/backlog" icon={<ListTodo size={15} />} label="Backlog" />}
           <Item to="/inbox" icon={<InboxIcon size={15} />} label="Inbox" badge={needsYou ? String(needsYou) : unread ? String(unread) : undefined} />
+          {mainNav.map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
         </nav>
-        <nav className="mt-auto px-2 pb-1"><Item to="/settings" icon={<SettingsIcon size={15} />} label="Settings" /></nav>
+        <nav className="mt-auto px-2 pb-1">
+          {bottomNav.map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
+          <Item to="/settings" icon={<SettingsIcon size={15} />} label="Settings" />
+        </nav>
         <div className="space-y-1 border-t border-line px-4 py-3 text-[11px] text-ink-3">
           <div className="flex items-center gap-1.5"><Radio size={11} className={clsx(active ? "text-run" : "text-ink-3")} /> {active} active · {queued} queued · cap {sys.data?.scheduler.max_concurrent ?? "–"}</div>
           {sys.data?.api_key_present && <div className="text-warn">API key in environment</div>}
@@ -69,9 +81,11 @@ export default function App() {
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/runs/:id" element={<RunMonitor />} />
           <Route path="/settings" element={<SettingsPage />} />
+          {routes.map((r) => <Route key={r.path} path={r.path} element={<r.component />} />)}
         </Routes>
         </ErrorBoundary>
       </main>
+      {shell.map((C, i) => <C key={i} />)}
     </div>
   );
 }

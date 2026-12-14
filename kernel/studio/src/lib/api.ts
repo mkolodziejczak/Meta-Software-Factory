@@ -556,6 +556,41 @@ export interface SystemInfo {
   scheduler: { max_concurrent: number; active: string[]; queued: string[] };
   api_key_present: boolean;
   inbox?: { unread: number; needs_you: number };
+  factory?: FactoryInfo;
+}
+
+export interface FactoryModuleInfo {
+  id: string;
+  title: string;
+  version: string;
+  category: string;
+  summary: string;
+  has_engine: boolean;
+  settings: Record<string, ModuleSettingSpec>;
+  commands: string[];
+  error?: string | null;
+}
+
+export interface ModuleSettingSpec {
+  type: "bool" | "string" | "text" | "int" | "choice";
+  default?: unknown;
+  label?: string;
+  help?: string;
+  choices?: string[];
+}
+
+export interface FactoryInfo {
+  id: string;
+  name: string;
+  kind: "factory" | "metafactory" | string;
+  description: string;
+  root: string;
+  kernel_version: string;
+  features: string[];
+  workspaces: { id: string; path: string; shape: string; stack: string[]; abs_path: string; exists: boolean; description?: string }[];
+  default_workspace: string | null;
+  modules: FactoryModuleInfo[];
+  theme: Record<string, unknown>;
 }
 
 /** Something an agent needs from you mid-run; answering resumes the run. */
@@ -705,6 +740,12 @@ export const api = {
 
   providers: () => req<ProviderInfo[]>("/api/providers"),
   system: () => req<SystemInfo>("/api/system"),
+  factory: () => req<FactoryInfo>("/api/factory"),
+  moduleSettings: () => req<{ values: Record<string, Record<string, unknown>>; schemas: Record<string, Record<string, ModuleSettingSpec>> }>("/api/modules/settings"),
+  saveModuleSettings: (id: string, values: Record<string, unknown>) =>
+    req<Record<string, unknown>>(`/api/modules/${id}/settings`, { method: "PUT", body: JSON.stringify(values) }),
+  /** A module's own API, mounted at /api/m/<id>. */
+  module: <T,>(id: string, path: string, init?: RequestInit) => req<T>(`/api/m/${id}${path.startsWith("/") ? path : "/" + path}`, init),
 
   inbox: (state: "open" | "unread" | "all" = "open") => req<InboxPayload>(`/api/inbox?state=${state}`),
   markInboxRead: (key: string) => req<{ unread: number; needs_you: number }>(`/api/inbox/${key}/read`, { method: "POST" }),

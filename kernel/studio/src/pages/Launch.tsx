@@ -25,14 +25,17 @@ export default function LaunchPage() {
   const [extra, setExtra] = useState<Record<string, unknown>>({});
   const [onLimit, setOnLimit] = useState<"" | "wait" | "exit">("");
   const [saving, setSaving] = useState(false);
+  const sysq = useQuery({ queryKey: ["system"], queryFn: api.system });
+  const factoryWs = sysq.data?.factory?.default_workspace ?? null;
 
   useEffect(() => { if (!who && teams.data?.[0]) setWho(`team:${teams.data.find((t) => t.id === "solo")?.id ?? teams.data[0].id}`); }, [teams.data, who]);
   useEffect(() => {
     try {
       const last = JSON.parse(localStorage.getItem(`launch:${who}:${processId}`) || "null");
       if (last) { setWorkspace(last.workspace ?? ""); setDocs(last.docs ?? ""); }
+      else if (factoryWs) setWorkspace(factoryWs);
     } catch { /* ignore */ }
-  }, [who, processId]);
+  }, [who, processId, factoryWs]);
 
   const w = who ? parseWho(who) : {};
   const compose = useQuery({ queryKey: ["compose", who, processId], queryFn: () => api.compose(w, processId || null), enabled: !!who });

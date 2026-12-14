@@ -612,6 +612,17 @@ class Step(BaseModel):
     for_each_concurrency: int = Field(default=1, ge=1, le=16)
     repeat_until: str = Field(default="", description="Repeat this step until this is true, e.g. 'the reviewer passes the build'")
     repeat_times: int = Field(default=0, ge=0, le=50, description="Cap for repeat_until, or an exact count when repeat_until is empty")
+    # --- a deterministic check after the step (a gate script). Failing sends the work back to
+    # the step's owner with the gate's reason, up to check_retries times, then halts the run.
+    check: list[str] = Field(default_factory=list, description="Gate scripts run after the step, in order (file names in the factory's gates/ folder, or paths)")
+    check_retries: int = Field(default=2, ge=1, le=10)
+
+    @field_validator("check", mode="before")
+    @classmethod
+    def _check_list(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            return [v] if v.strip() else []
+        return v
 
     @property
     def flow(self) -> str:

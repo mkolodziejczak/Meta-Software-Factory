@@ -671,8 +671,27 @@ def cmd_agents(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_info(args: argparse.Namespace) -> int:
+    import json  # noqa: PLC0415
+
+    from swarm import factory as factory_mod  # noqa: PLC0415
+    from swarm import modules as modules_mod  # noqa: PLC0415
+
+    cfg = factory_mod.config()
+    out = cfg.model_dump(mode="json")
+    out["root"] = str(factory_mod.root())
+    out["default_workspace"] = str(cfg.default_workspace() or "")
+    out["loaded_modules"] = modules_mod.load().describe()
+    print(json.dumps(out, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="swarm", description="Swarm Studio engine")
+    from swarm import factory as factory_mod  # noqa: PLC0415
+    from swarm import modules as modules_mod  # noqa: PLC0415
+
+    cfg = factory_mod.config()
+    ap = argparse.ArgumentParser(prog="factory", description=f"{cfg.name} — software factory engine")
     ap.add_argument("--library", default=str(DEFAULT_LIBRARY), help="harness library directory")
     ap.add_argument("--runs", default=str(DEFAULT_RUNS), help="runs root directory")
     ap.add_argument("--agents", default=str(DEFAULT_AGENTS), help="shared agent library directory")
@@ -768,9 +787,24 @@ def main(argv: list[str] | None = None) -> int:
 
     s = sub.add_parser("serve", help="start the studio server")
     s.add_argument("--host", default="127.0.0.1")
-    s.add_argument("--port", type=int, default=8710)
+    s.add_argument("--port", type=int, default=cfg.port)
     s.add_argument("--reload", action="store_true")
     s.set_defaults(fn=cmd_serve)
+
+    fi = sub.add_parser("info", help="this factory: identity, workspaces, modules, features (JSON)")
+    fi.set_defaults(fn=cmd_info)
+
+    # Module subcommands (agentic access parity: what a module's UI does, an agent can do).
+    reg = modules_mod.load()
+    taken = set(sub.choices)
+    for m, c in reg.commands():
+        if c.name in taken:
+            print(f"module {m.id}: command {c.name!r} clashes with an existing one; skipped", file=sys.stderr)
+            continue
+        mp = sub.add_parser(c.name, help=c.help)
+        c.setup(mp)
+        mp.set_defaults(fn=c.run)
+        taken.add(c.name)
 
     args = ap.parse_args(argv)
     return args.fn(args)

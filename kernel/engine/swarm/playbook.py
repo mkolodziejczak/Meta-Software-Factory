@@ -20,6 +20,7 @@ own home. The verbs a role may use follow from the channel kind declared to it.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from swarm.spec import (
@@ -499,12 +500,14 @@ def compile_playbook(spec: HarnessSpec) -> None:
                 id=s.id, label=s.title, agent=s.owner, produces=[art_id], timeout_s=s.timeout_s, conversation=conv,
                 context=ContextSpec(docs=True, prior_summaries=True, item=per_item, board=True, extra=extra),
             )
+            checks = check_phases(s)
             if s.flow == "only_if":
                 jid = f"{s.id}_if"
                 artifacts[f"flow_{s.id}"] = ArtifactSpec(id=f"flow_{s.id}", kind="json", path=f"flow/{s.id}.json", description=f"Judge's decision for step {i}")
                 phases.append(judge_phase(spec, jid, "condition", s, f"flow_{s.id}"))
                 step_phase = step_phase.model_copy(update={"when": f"flow.{s.id}.result"})
                 phases.append(step_phase)
+                phases += [c.model_copy(update={"when": f"flow.{s.id}.result"}) for c in checks]
             elif s.flow == "for_each":
                 jid = f"{s.id}_items"
                 artifacts[f"flow_{s.id}"] = ArtifactSpec(id=f"flow_{s.id}", kind="json", path=f"flow/{s.id}.json", description=f"Items enumerated for step {i}")
@@ -512,10 +515,10 @@ def compile_playbook(spec: HarnessSpec) -> None:
                 phases.append(ForeachPhase(
                     id=f"{s.id}_each", label=f"{s.title} — for each", over=f"flow.{s.id}.items", item_id="id",
                     concurrency=s.for_each_concurrency, isolation="none", shared_workspace_ok=True, continue_on_error=True,
-                    body=[step_phase],
+                    body=[step_phase, *checks],
                 ))
             elif s.flow == "repeat":
-                body: list[Any] = [step_phase]
+                body: list[Any] = [step_phase, *checks]
                 if s.repeat_until.strip():
                     artifacts[f"flow_{s.id}"] = ArtifactSpec(id=f"flow_{s.id}", kind="json", path=f"flow/{s.id}.json", description=f"Judge's verdict after each round of step {i}", required=False)
                     body.append(judge_phase(spec, f"{s.id}_check", "verdict", s, f"flow_{s.id}").model_copy(update={"when": f"not flow.{s.id}.decided"}))
@@ -525,6 +528,7 @@ def compile_playbook(spec: HarnessSpec) -> None:
                 phases.append(UntilPhase(id=f"{s.id}_loop", label=f"{s.title} — repeat", body=body, until=until, max_rounds=max(s.repeat_times, 1) if s.repeat_times else 3, stop_on_no_progress=False))
             else:
                 phases.append(step_phase)
+                phases += checks
     else:
         # A standing agent talking to the user replies; a team reports.
         talks = pb.role(LEAD) is not None and bool(pb.role(LEAD).ref)
@@ -552,6 +556,26 @@ def compile_playbook(spec: HarnessSpec) -> None:
 
     spec.artifacts = artifacts
     spec.phases = list(phases)
+
+
+def check_phases(s: Step) -> list[Any]:
+    """A step's ``check`` scripts as gate phases: a failure retries the step's owner."""
+    import sys  # noqa: PLC0415
+
+    from swarm import factory  # noqa: PLC0415
+    from swarm.spec import GatePhase  # noqa: PLC0415
+
+    out = []
+    for n, script in enumerate(s.check, 1):
+        path = Path(script)
+        if not path.is_absolute():
+            path = factory.gates_dir() / script
+        out.append(GatePhase(
+            id=f"{s.id}_check{n}", label=f"Check: {path.stem.replace('_', ' ')}", run=str(path),
+            interpreter=[sys.executable], on_fail="retry_previous" if n == 1 else "halt",
+            max_retries=s.check_retries if n == 1 else 0,
+        ))
+    return out
 
 
 REPLY_NOTE = (

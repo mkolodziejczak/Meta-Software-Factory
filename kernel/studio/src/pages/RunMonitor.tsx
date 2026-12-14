@@ -9,9 +9,12 @@ import { useRunEvents } from "../lib/live";
 import { PhaseGraph } from "../components/PhaseGraph";
 import { Board } from "../components/Board";
 import { Communication } from "../components/Communication";
+import { collect } from "../modules/registry";
 import { elapsed, fmtDuration, fmtMoney, fmtSpend, fmtTime, fmtTokens } from "../lib/format";
 
-type Tab = "overview" | "board" | "communication" | "agents" | "events" | "gates" | "artifacts" | "cost" | "children";
+type Tab = string;
+const MODULE_TABS = collect("runTabs");
+const MODULE_PANELS = collect("runPanels");
 
 export default function RunMonitor() {
   const { id = "" } = useParams();
@@ -121,9 +124,9 @@ export default function RunMonitor() {
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 border-b border-line px-2">
-            {(["overview", "board", "communication", "agents", "events", "cost", "artifacts", ...(hasGates ? (["gates"] as Tab[]) : []), ...(detail.data.children.length ? (["children"] as Tab[]) : [])] as Tab[]).map((t) => (
+            {(["overview", "board", "communication", "agents", "events", "cost", "artifacts", ...(hasGates ? (["gates"] as Tab[]) : []), ...(detail.data.children.length ? (["children"] as Tab[]) : []), ...MODULE_TABS.map((m) => m.id)] as Tab[]).map((t) => (
               <div key={t} className={clsx("tab", tab === t && "active")} onClick={() => setTab(t)}>
-                {t}{t === "board" && tasks.length ? ` ${counts.done}/${tasks.length}` : ""}{t === "children" ? ` ${detail.data.children.length}` : ""}
+                {MODULE_TABS.find((m) => m.id === t)?.label ?? t}{t === "board" && tasks.length ? ` ${counts.done}/${tasks.length}` : ""}{t === "children" ? ` ${detail.data.children.length}` : ""}
               </div>
             ))}
           </div>
@@ -157,6 +160,7 @@ export default function RunMonitor() {
                       {counts.waits > 0 && <div className="text-wait">{counts.waits} rate-limit wait{counts.waits > 1 ? "s" : ""}</div>}
                     </div>
                   </div>
+                  {MODULE_PANELS.map((P, i) => <P key={i} runId={id} run={detail.data} events={events} />)}
                   <div className="panel min-h-0 flex-1 overflow-auto">
                     <div className="panel-h"><span>latest</span></div>
                     {visible.slice(-14).reverse().map((e) => (
@@ -171,6 +175,7 @@ export default function RunMonitor() {
               </div>
             )}
             {tab === "board" && <Board tasks={tasks} />}
+            {MODULE_TABS.filter((m) => m.id === tab).map((m) => <m.component key={m.id} runId={id} run={detail.data} events={events} />)}
             {tab === "communication" && <Communication events={events} children={detail.data.children} runId={id} stepOwners={stepOwners} />}
             {tab === "agents" && <AgentsPanel events={events} runId={id} />}
             {tab === "events" && <EventsPanel events={visible} />}

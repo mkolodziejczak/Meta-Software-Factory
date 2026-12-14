@@ -88,6 +88,17 @@ DATA_PREAMBLE = (
 )
 
 
+def factory_standards(**kw: Any) -> str:
+    """The factory's own standards, knowledge and module sections. Trusted text, so it goes
+    with the brief, not into the data block."""
+    from swarm import factory, modules  # noqa: PLC0415
+
+    parts = [factory.standards_section()]
+    reg = modules.load()
+    parts.append(reg.prompt_text(**kw))
+    return "\n\n".join(p for p in parts if p and p.strip())
+
+
 def strip_frontmatter(text: str) -> str:
     return _FRONTMATTER_RE.sub("", text, count=1)
 
@@ -286,4 +297,8 @@ def assemble(
     body = RESUMED_HEADER if resumed else _interpolate(brief, variables)
     if chat and not resumed:
         body = _strip_sections(body, drop)
+    if not resumed:
+        standards = factory_standards(spec=spec, state=state, agent=agent)
+        if standards:
+            body = f"{body}\n\n{standards}"
     return f"{body}\n\n" + "\n\n".join(parts) + "\n"

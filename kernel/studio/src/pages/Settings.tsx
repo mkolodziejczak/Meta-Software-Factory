@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save, Trash2 } from "lucide-react";
 import { api, type StudioSettings } from "../lib/api";
 import { Field } from "../components/ui";
+import { ModuleSettings } from "../components/ModuleSettings";
 
 export default function SettingsPage() {
   const qc = useQueryClient();
@@ -23,6 +24,7 @@ export default function SettingsPage() {
         <div><h1 className="text-[20px] font-semibold tracking-tight">Settings</h1><p className="text-ink-2">Stored in <span className="mono">{s.path}</span>.</p></div>
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}><Save size={13} /> {dirty ? "Save" : "Saved"}</button>
       </div>
+      <ModuleSettings />
       <div className="panel mb-4 p-5">
         <div className="mb-1 text-[13px] font-medium">Coding agent</div>
         <p className="mb-3 text-[12px] text-ink-2">The CLI every team, role and standing agent uses unless it names its own. A team, role or agent can still pick another one in its editor.</p>
