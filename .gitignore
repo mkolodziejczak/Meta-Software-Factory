@@ -21,3 +21,8 @@ runs/
 # IDE
 .idea/
 .vscode/
+
+# Metafactory caches and local state
+.msf-cache/
+.msf/
+.metafactory/

@@ -1,0 +1,11 @@
+id: workflow-spec-to-build
+version: 0.1.0
+title: Spec to build
+category: workflow
+icon: "🏗️"
+summary: A gated pipeline from documentation to a behaviourally tested implementation - setup or scaffold, build floor, plan, test design, one implementer per task behind a regression floor, review/fix loop with a coverage ledger, cold smoke, final report.
+description: |
+  The most rigorous workflow: deterministic gates between every agent step. Input: a spec file or a folder of
+  documentation. Mobile and web test designers run when the setup finds such surfaces.
+requires: [core]
+origin: Builder-Harness via Swarm Studio harnesses/builder

@@ -1,0 +1,16 @@
+id: core
+version: 0.1.0
+title: Core
+category: core
+icon: "🏭"
+summary: Every factory has it. The engineering team and a solo lead, Configure (learns the project and installs its knowledge), the standard gates, and the factory's ground rules.
+description: |
+  - Teams: **Software Team** (engineering lead, architect, test designer, implementer, reviewer) and **Solo Lead**.
+  - Pipeline: **Configure**, run once after placing the factory: maps every surface, proves build/test/boot
+    commands, records the test baseline, writes `knowledge/`.
+  - Gates (in `gates/`, used by gate modules and pipelines): build floor, baseline, regression floor, e2e floor,
+    cold smoke, greenfield detection, knowledge install, and the shared gate toolkit.
+  - Rules: development practices every agent follows.
+  - Recipe: Quick fix (solo lead).
+kernel_features: [chat, recipes]
+origin: Swarm Studio software team and Builder gates; AIFramework development practices

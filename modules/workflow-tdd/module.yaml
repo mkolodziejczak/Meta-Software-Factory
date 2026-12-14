@@ -1,0 +1,8 @@
+id: workflow-tdd
+version: 0.1.0
+title: Test-first (TDD)
+category: workflow
+icon: "🧪"
+summary: The Software Team writes behavioural tests that fail for the right reason, then implements until they pass untouched, then adversarial review and fix.
+requires: [core]
+origin: Swarm Studio

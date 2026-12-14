@@ -1,5 +1,5 @@
-id: builder
-name: Builder
+id: spec_to_build
+name: Spec to build
 version: 1
 description: >-
   Documentation in, a real, behaviourally-tested implementation out. Setup (or scaffold on a
@@ -23,7 +23,6 @@ inputs:
     required: true
 
 defaults:
-  model: claude-opus-4-8
   timeout_s: 5400
   allowed_tools: [Read, Write, Edit, Bash, Glob, Grep]
   permission_mode: bypass

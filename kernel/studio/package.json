@@ -23,7 +23,7 @@
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview"
   },
-  "name": "swarm-studio",
+  "name": "factory-studio",
   "private": "true",
   "license": "Apache-2.0",
   "type": "module"

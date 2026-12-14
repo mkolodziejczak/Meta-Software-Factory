@@ -1,0 +1,8 @@
+id: workflow-implement-first
+version: 0.1.0
+title: Implement-first
+category: workflow
+icon: "🔨"
+summary: The same six steps as test-first in a different order - implement, then write the tests that prove it, then review and fix.
+requires: [core]
+origin: Swarm Studio

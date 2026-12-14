@@ -18,6 +18,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -1120,7 +1121,10 @@ class Runner:
             raise PhaseFailed(phase.id, f"gate script not found: {script}")
         variables = self._expr_context(scope)
         args = [_interp_arg(a, self.state, scope) for a in phase.args]
-        argv = [*phase.interpreter, str(script), *args]
+        # "python" means the engine's own interpreter: gates are stdlib scripts that must run the
+        # same on every machine the factory is copied to, whatever `python` is on PATH.
+        interp = [sys.executable] if phase.interpreter == ["python"] else list(phase.interpreter)
+        argv = [*interp, str(script), *args]
         cwd = (Path(scope.workspace) / phase.cwd).resolve()
         gate_ctx = {
             "run_id": self.state.run_id,
