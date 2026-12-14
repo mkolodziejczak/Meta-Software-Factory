@@ -239,7 +239,7 @@ def interactive_dry_run(factory_dir: Path, clis: list[str]) -> tuple[bool, str]:
     return (not problems), ("; ".join(problems) if problems else f"renders for {', '.join(clis)}")
 
 
-def run_all(factory_dir: Path, *, allowed_clis: list[str], studio_built: tuple[bool, str] | None, fixture_run: bool = False, log=print) -> Report:
+def run_all(factory_dir: Path, *, allowed_clis: list[str], studio_built: tuple[bool, str] | None, fixture_run: bool = False, fixture_agents: list[str] | None = None, log=print) -> Report:
     rep = Report()
     if studio_built is not None:
         rep.add("studio builds with the chosen UI modules", *studio_built)
@@ -256,5 +256,7 @@ def run_all(factory_dir: Path, *, allowed_clis: list[str], studio_built: tuple[b
     if fixture_run and ok:
         from msf.fixture import fixture_run as fr  # noqa: PLC0415
 
-        rep.add("fixture run on a sample workspace", *fr(factory_dir))
+        for agent in (fixture_agents or [None]):
+            log(f"fixture run{f' on {agent}' if agent else ''} …")
+            rep.add(f"fixture run on a sample workspace{f' ({agent})' if agent else ''}", *fr(factory_dir, agent=agent))
     return rep

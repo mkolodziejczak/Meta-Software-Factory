@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -22,6 +23,20 @@ _recent: dict[str, list[str]] = defaultdict(list)
 def _short(path: Any, n: int = 70) -> str:
     s = str(path or "").replace("\\", "/")
     return s if len(s) <= n else "…" + s[-(n - 1):]
+
+
+_CD = re.compile(r"""^\s*(?:cd|Set-Location|pushd)\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;|\|\|)\s*""", re.I)
+_ENV = re.compile(r"^\s*(?:[A-Z_][A-Z0-9_]*=\S*\s+)+")
+
+
+def _strip_cd(c: str) -> str:
+    """`cd "<workspace>" && uv run pytest -q` reads better as `uv run pytest -q`."""
+    prev = None
+    while prev != c:
+        prev = c
+        c = _CD.sub("", c)
+        c = _ENV.sub("", c)
+    return c.strip()
 
 
 def sentence(tool: str, inp: dict[str, Any] | None, fallback: str = "") -> str:
@@ -44,7 +59,7 @@ def sentence(tool: str, inp: dict[str, Any] | None, fallback: str = "") -> str:
                 return "Edited " + ", ".join(_short(f, 40) for f in files[:3]) + (f" (+{len(files) - 3})" if len(files) > 3 else "")
         return f"Edited {_short(path)}" if path else "Edited code"
     if t in ("bash", "shell", "exec", "run", "terminal", "powershell", "local_shell", "exec_command") or cmd:
-        c = " ".join(str(cmd or "").split())
+        c = _strip_cd(" ".join(str(cmd or "").split()))
         if c.startswith("swarm ask user") or c.startswith("factory ask user"):
             return "Asked you a question"
         if c.startswith(("swarm msg", "swarm channel")):

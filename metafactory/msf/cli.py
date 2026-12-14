@@ -84,7 +84,8 @@ def cmd_validate(args) -> int:
     path = Path(args.factory).resolve()
     lock = json.loads((path / "factory.lock").read_text(encoding="utf-8"))
     prof = Profile.model_validate(lock["profile"])
-    rep = validate.run_all(path, allowed_clis=prof.coding_agents.allowed if prof.interactive else [], studio_built=None, fixture_run=args.fixture_run, log=lambda m: print(m, file=sys.stderr))
+    rep = validate.run_all(path, allowed_clis=prof.coding_agents.allowed if prof.interactive else [], studio_built=None, fixture_run=args.fixture_run,
+                           fixture_agents=args.agent or None, log=lambda m: print(m, file=sys.stderr))
     print(rep.text())
     return 0 if rep.passed else 1
 
@@ -193,7 +194,8 @@ def main(argv: list[str] | None = None) -> int:
 
     v = sub.add_parser("validate", help="re-run the validation gates on a generated factory")
     v.add_argument("factory")
-    v.add_argument("--fixture-run", action="store_true")
+    v.add_argument("--fixture-run", action="store_true", help="also run a real short task on a sample repo")
+    v.add_argument("--agent", action="append", choices=["claude", "codex", "copilot", "pi"], help="coding agent(s) for the fixture run (repeatable)")
     v.set_defaults(fn=cmd_validate)
 
     ls = sub.add_parser("list", help="factories generated on this machine")

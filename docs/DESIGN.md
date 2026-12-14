@@ -348,18 +348,23 @@ agent team (`metafactory_team`): the **Metafactory lead** you talk to, a **modul
 | `ux/themes`, `ux/hotkeys` | new (videos' Level 2: customisable UI, all settable by agents too) |
 | `standing-agents`, `backlog`, `schedules`, `connectors` | Swarm Studio, moved out of the core |
 
-## 13. Build order
+## 13. Build order and status
 
-Everything in this document is in scope; the order below is only the order of construction,
-each step leaving the repository green.
+Everything in this document is in scope. All eight steps are built; the column says how each
+was verified.
 
-| # | Step | Done when |
+| # | Step | Status |
 |---|---|---|
-| **1** | Kernel forked | Clean copy of Swarm Studio under `kernel/` (source commit recorded in `kernel/UPSTREAM.md`); example content removed; CLI renamed `factory`; test suite green; `factory serve` boots. |
-| **2** | Plugin seams | `app.py` split into routers; module registry for API, CLI, pipeline, events, settings and UI slots; `slack`, `schedules`, `standing-agents`, `backlog`, `connectors` moved out as modules and still pass their tests. |
-| **3** | Module format + generator | `module.yaml` schema, resolver, inserts, template rendering, `factory.lock`, privacy setup; `msf generate profile.yaml --out <dir>` with all validation gates of §10. |
-| **4** | Catalog | Every module of §12 ported, each with its own tests. |
-| **5** | Interactive rendering | `factory interactive <cli>` for all four CLIs, local-only files, privacy gate. |
-| **6** | Metafactory GUI | New factory / Catalog / Factories / Kernel pages; metafactory agent team; everything also via `msf` (parity). |
-| **7** | Upgrade + harvest | 3-way merge upgrade; harvest classification and proposals; changelog views. |
-| **8** | End-to-end on test projects | Factories generated for several fixture profiles (greenfield and brownfield; backend, frontend, mobile, fullstack, multi-repo) boot, configure and complete a task. A real finished project can serve as a brownfield fixture, run on a scratch copy, never in place. |
+| **1** | Kernel forked | Done. `kernel/` (clean copy, `UPSTREAM.md`), example content in test fixtures, CLI `factory`. |
+| **2** | Plugin seams | Done. factory.yaml, module loader (API, CLI, events, prompts, settings), step checks, studio registry; kernel features as switches (§4). |
+| **3** | Module format + generator | Done. `msf` resolve/assemble/inserts/templates/lock/studio build/validation/privacy. |
+| **4** | Catalog | Done. 53 modules; catalog-wide invariant tests (ids, YAML, universality, inserts). |
+| **5** | Interactive rendering | Done. `factory interactive` for all four CLIs, `doctor`, `gate`, privacy hook. |
+| **6** | Metafactory GUI | Done. `msf self`; wizard, catalog, factories, kernel pages; team and processes; `factory msf`. API exercised end to end. |
+| **7** | Upgrade + harvest | Done. Tested: three-way merge keeping local changes, conflict report and resolution, harvest mapping and worktree apply. |
+| **8** | End to end | Five fixture profiles (greenfield/brownfield; backend, frontend, mobile, fullstack, multi-repo, everything) generate and pass every validation gate. A factory placed in a sample brownfield repository passed `doctor`, ran **Configure** with a real coding agent (knowledge installed by the gates) and the **TDD process** with the Software Team. |
+
+Not yet exercised with a live agent: the Spec-to-build, Explore, Retro, Deliberation and Design
+pipelines and the Issue SDLC process (their gates are tested with fake contexts; their YAML
+validates and composes), and Codex/Copilot/Pi as the executing agent (the kernel's provider
+layer is inherited from Swarm Studio, where each was tested).

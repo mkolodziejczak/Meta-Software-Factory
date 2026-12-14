@@ -46,17 +46,19 @@ def make_sample(root: Path) -> Path:
     return ws
 
 
-def fixture_run(factory_dir: Path, *, timeout_s: int = 1800) -> tuple[bool, str]:
+def fixture_run(factory_dir: Path, *, agent: str | None = None, timeout_s: int = 1800) -> tuple[bool, str]:
     tmp = Path(tempfile.mkdtemp(prefix="msf-fixture-"))
     try:
         ws = make_sample(tmp)
         env = _env(factory_dir)
         env["SWARM_RUNS"] = str(tmp / "runs")
+        if agent:
+            env["SWARM_DEFAULT_PROVIDER"] = agent  # which coding agent CLI executes the run
         proc = subprocess.run([_uv(), "run", "--quiet", "factory", "--runs", str(tmp / "runs"), "run", "--team", "solo", "--workspace", str(ws),
                                "--input", f"task={TASK}", "--on-limit", "exit"],
                               cwd=factory_dir / "engine", env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=timeout_s, check=False)
-        runs = sorted((tmp / "runs").glob("*/state.json"))
+        runs = sorted((tmp / "runs").glob("*/run_state.json"))
         state = json.loads(runs[-1].read_text(encoding="utf-8")) if runs else {}
         status = state.get("status", "unknown")
         check = subprocess.run([sys.executable, "-c", CHECK], cwd=ws, capture_output=True, text=True, check=False)
@@ -64,7 +66,7 @@ def fixture_run(factory_dir: Path, *, timeout_s: int = 1800) -> tuple[bool, str]
         if status != "completed" or check.returncode != 0:
             tail = (proc.stdout + proc.stderr).strip().splitlines()[-15:]
             return False, f"run {status}; behaviour check: {(check.stdout + check.stderr).strip()[-300:]}\n" + "\n".join(tail)
-        return True, f"solo lead completed a real task on a sample repo (cost {cost if cost is not None else 'n/a'}); behaviour verified independently"
+        return True, f"solo lead ({agent or 'default agent'}) completed a real task on a sample repo (cost {cost if cost is not None else 'n/a'}); behaviour verified independently"
     except subprocess.TimeoutExpired:
         return False, f"fixture run did not finish within {timeout_s}s"
     finally:
