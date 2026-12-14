@@ -67,13 +67,14 @@ export function WorkLine({ steps, size = "full", selected, onSelect, className }
     );
   }
   const node = 16;
+  const dense = stations.length > 9; // long workflows: narrower stations so the line fits
   return (
     <div className={clsx("flex w-full overflow-x-auto pb-1", className)} role="list" aria-label="Steps of this run">
       {stations.map((s, i) => {
         const left = i > 0 ? (done(stations[i - 1].status) ? "bg-pass/50" : "bg-rule-strong") : "bg-transparent";
         const right = i < stations.length - 1 ? (done(s.status) ? "bg-pass/50" : "bg-rule-strong") : "bg-transparent";
         return (
-          <div key={s.id} role="listitem" className={clsx("flex min-w-[92px] flex-col items-center", s.type === "gate" ? "flex-[0.7]" : "flex-1")}>
+          <div key={s.id} role="listitem" className={clsx("flex flex-col items-center", dense ? "min-w-[64px]" : "min-w-[92px]", s.type === "gate" ? "flex-[0.7]" : "flex-1")}>
             <button type="button" title={title(s)} onClick={onSelect ? () => onSelect(s.id) : undefined} disabled={!onSelect}
               className={clsx("group flex w-full flex-col items-center rounded-[var(--radius-sm)] pb-1.5 pt-1", onSelect && "cursor-pointer hover:bg-hover", selected === s.id && "bg-brand-soft")}>
               <span className="relative flex w-full items-center justify-center" style={{ height: node }}>
@@ -81,7 +82,7 @@ export function WorkLine({ steps, size = "full", selected, onSelect, className }
                 <span className={clsx("absolute left-1/2 right-0 top-1/2 h-[2px] -translate-y-1/2", right)} />
                 <span className="relative rounded-full bg-surface p-[2px]"><Mark s={s} size={s.type === "gate" ? 14 : node} /></span>
               </span>
-              <span className={clsx("mt-1.5 line-clamp-2 px-1.5 text-center text-[12px] leading-tight",
+              <span className={clsx("mt-1.5 line-clamp-2 px-1 text-center leading-tight", dense ? "text-[11px]" : "text-[12px]",
                 selected === s.id ? "font-medium text-ink" : "text-ink-2 group-hover:text-ink", s.status === "skipped" && "text-ink-3")}>
                 {s.label}
               </span>
