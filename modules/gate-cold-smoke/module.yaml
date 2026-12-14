@@ -1,0 +1,18 @@
+id: gate-cold-smoke
+version: 0.1.0
+title: Cold smoke
+category: quality-gate
+icon: "🧊"
+summary: Before the hand-off, every surface must build and boot from clean - catches what compiles warm but not cold.
+description: |
+  Wires the core gate `smoke.py` into the final `report` step of every process. It runs each
+  surface's `smoke_command` (a clean build, or a boot plus one real request, recorded by
+  Configure in `knowledge/build_status.json`). A failure sends the hand-off back: the report may
+  not claim a working build that does not start cold. Surfaces without a smoke command are
+  reported as unknown, not failed.
+requires: [core]
+inserts:
+  - into: process:*
+    add_check: smoke.py
+    to_steps: [report]
+origin: Builder gates (core smoke.py)

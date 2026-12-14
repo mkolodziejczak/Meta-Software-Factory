@@ -1,0 +1,13 @@
+id: ux-tool-summaries
+version: 0.1.0
+title: Tool summaries
+category: ux
+icon: "📝"
+summary: Every tool call an agent makes becomes one readable sentence, and (optionally) a cheap model narrates each agent session, so you follow multi-agent work without reading raw traces.
+description: |
+  - Deterministic sentences for every tool call ("Edited api/orders.go", "Ran go test ./..."), instantly, for free.
+  - Optional narration: after every N tool calls and when a session ends, a small model writes two sentences on
+    what the agent is doing and why, using the factory's own coding agent CLI (works with all four).
+  - A **Summary** tab on every run and a "Now" panel on its overview; `factory summaries <run>` for agents.
+requires: [core]
+origin: new (Tiny Software Factories level 2 "tool summaries")

@@ -1,0 +1,22 @@
+id: shape-multi-repo
+version: 0.1.0
+title: Several repositories
+category: shape
+icon: "🗂️"
+summary: Rules for projects that span several repositories or workspaces - each has its own git, build and conventions; changes are coordinated across them and nothing assumes one root.
+description: |
+  Selected automatically when a profile has two or more workspaces.
+
+  - Rules: `rules/multi-repo.md`: locating the right repository, running git and commands inside
+    each repository, per-repo conventions, coordinated changes and their order, cross-repo
+    dependencies and versions, and reporting per repository.
+  - Adds a ground rule to every process: git commands, builds and tests run inside the repository
+    they concern, and the report lists the change per repository.
+requires: [core]
+suggest_when:
+  workspaces_min: 2
+inserts:
+  - into: process:*
+    add_rule: "Several repositories: never assume one root. Run git, builds and tests inside the repository they concern (see knowledge/project.md for each surface's folder), follow each repository's own conventions, and report changes per repository."
+    optional: true
+origin: new

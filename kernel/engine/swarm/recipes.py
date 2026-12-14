@@ -104,4 +104,6 @@ class RecipeLibrary:
 def default_root() -> Path:
     import os
 
-    return Path(os.getenv("SWARM_RECIPES", Path(__file__).resolve().parents[2] / "recipes"))
+    from swarm import factory  # noqa: PLC0415
+
+    return Path(os.getenv("SWARM_RECIPES", factory.root() / "recipes"))

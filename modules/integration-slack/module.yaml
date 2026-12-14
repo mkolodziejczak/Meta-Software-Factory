@@ -1,0 +1,28 @@
+id: integration-slack
+version: 0.1.0
+title: Slack
+category: integration
+icon: "💬"
+summary: Questions, approvals, delivered reports and agents' alerts reach you in Slack; with Socket Mode you answer and approve from the thread.
+description: |
+  Switches on the kernel's Slack integration and adds `rules/slack.md` (when agents notify).
+
+  **Settings needed** (in `engine/.env` of the factory, restart the server after a change;
+  **Settings → Connectors** shows what is set):
+
+  - *One way* (posting only): an incoming webhook, `SWARM_SLACK_WEBHOOK=https://hooks.slack.com/services/…`
+    (or paste it in **Settings → Notifications and schedules**). Recipes set to *deliver to
+    Slack* post their final note; agents post with `swarm notify`.
+  - *Two way* (answer from Slack): add Socket Mode and a bot to the same Slack app and set
+    `SLACK_APP_TOKEN` (`xapp-…`, scope `connections:write`), `SLACK_BOT_TOKEN` (`xoxb-…`, scopes
+    `chat:write`, `reactions:write`, `channels:history`, `groups:history`, `im:history`,
+    `app_mentions:read`), `SLACK_CHANNEL` (`C…`, or your `U…` for DMs) and
+    `SLACK_ALLOWED_USERS` (member ids allowed to answer). Subscribe to `message.channels`,
+    `message.groups`, `message.im`, `app_mention`, enable the App Home messages tab, reinstall the
+    app and `/invite` the bot. Questions then arrive in the channel; reply in the thread
+    (*approve*, *reject*, *revise: …* for approvals). No public URL is needed.
+
+  The kernel's `docs/integrations.md` has the full click-by-click setup and a troubleshooting table.
+requires: [core]
+kernel_features: [slack]
+origin: Swarm Studio Slack integration

@@ -1,0 +1,20 @@
+id: feature-connectors
+version: 0.1.0
+title: Connectors
+category: feature
+icon: "🔌"
+summary: MCP connectors for standing agents (GitHub, Google Workspace, Slack reading, your own servers), with credentials kept in engine/.env and the same restrictions on every coding agent.
+description: |
+  Switches on the kernel's connector support: `agents/<id>/mcp.json` per standing agent with
+  credentials referenced as `${VARIABLE}` from `engine/.env`, `mcp__<server>` tool grants in
+  `agent.yaml`, **Settings → Connectors** (which variables are set or missing, and who uses
+  them) and `swarm login <agent>` for one-time sign-ins.
+
+  Connectors belong to standing agents, so this module is usually combined with
+  **Standing agents**. Start every connector read-only. A missing or broken connector never
+  breaks a run: the agent says in one line that the source was unavailable and carries on.
+
+  Rule added: `rules/connectors.md`.
+requires: [core]
+kernel_features: [connectors]
+origin: Swarm Studio connectors

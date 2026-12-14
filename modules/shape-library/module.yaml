@@ -1,0 +1,20 @@
+id: shape-library
+version: 0.1.0
+title: Library / SDK
+category: shape
+icon: "📦"
+summary: Standards for packages and SDKs other code depends on - a deliberate public API, semantic versioning, compatibility, minimal dependencies, documentation and examples that are tested.
+description: |
+  - Rules: `rules/library.md`: designing the public surface, semver and what counts as breaking,
+    deprecation, error design for callers, dependencies and supported runtimes, documentation and
+    changelog, and testing through the public API (including examples).
+  - Adds a ground rule to every process: changes to the public API are called out in the report
+    with their semver impact and a changelog entry.
+requires: [core]
+suggest_when:
+  shape: [library]
+inserts:
+  - into: process:*
+    add_rule: "Library: every change to the public API (exported names, signatures, behaviour, errors, supported versions) is listed in the report with its semver impact (patch/minor/major) and a changelog entry; breaking changes need explicit approval."
+    optional: true
+origin: new

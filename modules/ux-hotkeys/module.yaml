@@ -1,0 +1,8 @@
+id: ux-hotkeys
+version: 0.1.0
+title: Hotkeys
+category: ux
+icon: "⌨️"
+summary: Keyboard shortcuts for the factory UI (g r runs, g i inbox, n new work, ? help), remappable in Settings or by an agent.
+requires: [core]
+origin: new (Tiny Software Factories level 2 "hotkeys")

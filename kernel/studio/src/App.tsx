@@ -46,6 +46,7 @@ export default function App() {
           <div className="mt-1 px-1 text-[10.5px] text-ink-3">Describe the work; the lead organises it.</div>
         </div>
         <nav className="flex flex-col gap-0.5 px-2">
+          {mainNav.filter((n) => (n.order ?? 100) < 10).map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
           <Item to="/" icon={<Users size={15} />} label="Teams" exact />
           <Item to="/processes" icon={<ListOrdered size={15} />} label="Processes" />
           {has("chat") && <Item to="/chat" icon={<MessageSquare size={15} />} label="Threads" />}
@@ -53,7 +54,7 @@ export default function App() {
           <Item to="/runs" icon={<Activity size={15} />} label="Runs" badge={active ? String(active) : undefined} />
           {has("backlog") && <Item to="/backlog" icon={<ListTodo size={15} />} label="Backlog" />}
           <Item to="/inbox" icon={<InboxIcon size={15} />} label="Inbox" badge={needsYou ? String(needsYou) : unread ? String(unread) : undefined} />
-          {mainNav.map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
+          {mainNav.filter((n) => (n.order ?? 100) >= 10).map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}
         </nav>
         <nav className="mt-auto px-2 pb-1">
           {bottomNav.map((n) => <Item key={n.to} to={n.to} icon={n.icon ?? <Boxes size={15} />} label={n.label} />)}

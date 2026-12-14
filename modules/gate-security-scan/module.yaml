@@ -1,0 +1,32 @@
+id: gate-security-scan
+version: 0.1.0
+title: Security scan
+category: quality-gate
+icon: "🔒"
+summary: Dependency audit of every surface after review (npm, pnpm, pip-audit, govulncheck, cargo audit, dotnet) - high and critical findings send the review back; plus an OWASP-minded review checklist.
+description: |
+  - Gate `security_scan.py` on the `review` step: for each surface it runs the audit tool that
+    matches its manifests, when installed - `npm audit --omit=dev --audit-level=high`,
+    `pnpm audit --prod`, `pip-audit`, `govulncheck`, `cargo audit`,
+    `dotnet list package --vulnerable`. It fails only on high or critical findings from a tool
+    that ran. govulncheck findings (vulnerable code actually called) count as high; pip-audit and
+    cargo audit findings count as high when a fixed version exists. A missing tool or lockfile is
+    a note, never a failure.
+  - Waivers: `knowledge/security_waivers.json` (or `<run>/security_waivers.json`),
+    `{"waivers": [{"id": "<advisory, CVE or package>", "reason": "…"}]}`; a waiver needs a reason.
+  - Rule `rules/security.md`: what a reviewer checks by hand (OWASP-minded).
+
+  Install the audit tools for your stacks on the machine that runs the factory to get real
+  coverage; without them the gate only reports what it could not check.
+requires: [core]
+inserts:
+  - into: process:*
+    add_check: security_scan.py
+    to_steps: [review]
+  - into: process:*
+    add_rule: >-
+      Security is part of review: check the changes against rules/security.md (access control on
+      every new endpoint and query, input validation, injection, secrets, error handling) and fix
+      high and critical dependency vulnerabilities by upgrading. A dependency finding that truly
+      does not apply is waived in knowledge/security_waivers.json with a reason, never ignored.
+origin: OWASP Top 10 and ASVS themes; Builder gates style

@@ -1,0 +1,16 @@
+id: stack-kotlin-android
+version: 0.1.0
+title: Kotlin / Android
+category: stack
+icon: "🤖"
+summary: Kotlin and Android standards (module layout, Jetpack Compose and ViewModel state, coroutines and Flow, error handling, JUnit/Kotest/Compose UI tests, ktlint/detekt/Android lint).
+description: |
+  - Rules: `rules/kotlin-android.md`: Gradle modules, architecture layers, Compose, state and
+    lifecycle, coroutines/Flow, errors, persistence and networking, testing (local JVM tests,
+    Turbine, Compose UI tests, instrumented tests), tooling and pitfalls.
+  - No gate: Android lint, detekt and ktlint run through Gradle and are slow on a cold daemon; the
+    rules tell agents to run them. Pipelines may add their own gate.
+requires: [core]
+suggest_when:
+  stack: [kotlin-android]
+origin: new

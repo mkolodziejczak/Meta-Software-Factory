@@ -1,0 +1,23 @@
+id: stack-javascript
+version: 0.1.0
+title: JavaScript
+category: stack
+icon: "🟨"
+summary: JavaScript standards (modules, async and errors, runtime validation, behavioural tests, ESLint/Prettier) and an ESLint gate on the files changed in every implement and fix step.
+description: |
+  - Rules: `rules/javascript.md`: package manager detection, ES modules, async and error handling,
+    validating data at the edges, JSDoc types and `checkJs`, testing (vitest/jest/node:test),
+    lint/format, Node and browser pitfalls.
+  - Gate: `stack_javascript_lint.py` runs the project's own ESLint on the JavaScript/TypeScript files
+    changed in the working tree, in every surface with a `package.json` and an ESLint config. Only
+    errors fail it; warnings and untouched files never do. Skips a surface outside git, with nothing
+    changed, or without ESLint installed. Added as a check to the `implement` and `fix` steps of every
+    process.
+requires: [core]
+suggest_when:
+  stack: [javascript]
+inserts:
+  - into: process:*
+    add_check: stack_javascript_lint.py
+    to_steps: [implement, fix]
+origin: AIFramework standards-typescript and standards-frontend, adapted

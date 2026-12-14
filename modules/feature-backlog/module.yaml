@@ -1,0 +1,17 @@
+id: feature-backlog
+version: 0.1.0
+title: Backlog
+category: feature
+icon: "📋"
+summary: Work that outlives a run. Standing agents and teams with memory keep a backlog (status, owner, blockers, due dates); each run sees the open items, updates what it touches and adds what it discovers.
+description: |
+  Switches on the kernel's backlog: the **Backlog** page, `swarm backlog list|add|update|done`
+  inside runs, open items in every run's prompt, and an Inbox line when an item comes due.
+
+  A backlog belongs to a standing agent or to a team with **Team memory** switched on (team
+  editor → *How we work*). Only the person sets due dates; agents suggest them.
+
+  Rule added: `rules/backlog.md`, how agents keep the backlog honest.
+requires: [core]
+kernel_features: [backlog]
+origin: Swarm Studio backlog

@@ -1,0 +1,24 @@
+id: gate-regression-floor
+version: 0.1.0
+title: Regression floor
+category: quality-gate
+icon: "🛡️"
+summary: After every implement, fix and review step the build must still pass and no test that passed at the baseline may fail.
+description: |
+  Wires the core gate `regression_floor.py` into the `implement`, `fix*` and `review` steps of
+  every process (review steps in the built-in processes include fixing). It rebuilds every surface
+  and re-runs the test commands; a build failure or a test failing that did not fail in the
+  baseline sends the step back to its owner with the new failures. Pre-existing failures are
+  excluded.
+
+  Baseline, in order: the run's `baseline` artifact, `<run>/baseline.json` (written by the Test
+  baseline gate), `knowledge/baseline.json` (written by Configure). Works without the Test baseline
+  gate; add it to measure against the state at the start of each run.
+
+  Not added to test-design steps: in test-first work those deliberately add failing tests.
+requires: [core]
+inserts:
+  - into: process:*
+    add_check: regression_floor.py
+    to_steps: [implement, "fix*", review]
+origin: Builder gates (core regression_floor.py)

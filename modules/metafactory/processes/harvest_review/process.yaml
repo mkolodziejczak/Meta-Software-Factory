@@ -1,0 +1,40 @@
+id: harvest_review
+name: Harvest a factory
+description: Take what a generated factory improved locally back into the catalog - only what would make every factory better.
+icon: "🌾"
+tags: [metafactory]
+default_team: metafactory_team
+inputs:
+  - name: factory
+    kind: string
+    label: Factory folder
+    help: The generated factory to harvest (see Factories).
+    required: true
+steps:
+  - id: setup
+    title: Read the factory's changes
+    instructions: Run `swarm msf harvest <factory> --json` (the factory path is in the launch inputs). For every change read its diff, its origin (kernel / module / template / generated / new) and its target in the catalog.
+    done_when: Every change is listed with its origin and target.
+    assign: factory owner
+  - id: review
+    title: Separate project-specific from general
+    instructions: For each change decide - project-specific (stays in the factory), a general improvement of a kernel or module file (harvest it), or a new capability that deserves its own module (propose it). Explain each decision in one line. Template- and insert-modified files cannot be applied automatically; describe the change the module needs instead.
+    done_when: Every change has a decision and a reason.
+    assign: factory owner
+  - id: implement
+    title: Apply the general ones
+    instructions: Apply only the chosen files with `swarm msf harvest <factory> --apply --file <path> …`. It creates a branch in a separate worktree under .msf/harvest/ and bumps module versions. Resolve any merge conflicts it reports in that worktree. Write needed changes to templates or inserts by hand in the same worktree.
+    done_when: The branch exists with the chosen changes and no conflict markers.
+    assign: module engineer
+  - id: tests
+    title: Verify the branch
+    instructions: In the harvest worktree run `cd metafactory && uv run pytest -q` and `cd kernel/engine && uv run pytest -q` if the kernel changed. Generate a factory from the harvested factory's own profile (in its factory.lock) into a temporary folder; every gate must pass.
+    done_when: Tests and the generation pass on the branch.
+    assign: module engineer
+  - id: report
+    title: Ask to merge
+    instructions: Summarise the branch (what changes for every future factory, what stayed project-specific) and ask the person whether to merge it (`swarm ask user "…" --kind approval`). Merge only on approval; then remove the worktree.
+    done_when: The person decided and the decision was carried out.
+rules:
+  - Knowledge about one project (its code, its names, its data) never goes into the catalog.
+memory: conversation

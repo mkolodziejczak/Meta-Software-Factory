@@ -49,11 +49,23 @@ class Module:
         return tree_hash(self.dir)
 
 
-def tree_hash(folder: Path, *, skip: tuple[str, ...] = ("__pycache__", ".pytest_cache", "node_modules", ".venv", "dist", ".ruff_cache")) -> str:
+DEFAULT_SKIP = ("__pycache__", ".pytest_cache", "node_modules", ".venv", "dist", ".ruff_cache")
+
+
+def walk_files(folder: Path, skip=DEFAULT_SKIP) -> list[Path]:
+    """Files under folder, sorted, never descending into skipped directories (fast on big trees)."""
+    import os  # noqa: PLC0415
+
+    out: list[Path] = []
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if d not in skip)
+        out.extend(Path(root) / f for f in files)
+    return sorted(out)
+
+
+def tree_hash(folder: Path, *, skip: tuple[str, ...] = DEFAULT_SKIP) -> str:
     h = hashlib.sha256()
-    for p in sorted(folder.rglob("*")):
-        if not p.is_file() or any(part in skip for part in p.relative_to(folder).parts):
-            continue
+    for p in walk_files(folder, skip):
         h.update(p.relative_to(folder).as_posix().encode())
         h.update(b"\0")
         h.update(p.read_bytes().replace(b"\r\n", b"\n"))

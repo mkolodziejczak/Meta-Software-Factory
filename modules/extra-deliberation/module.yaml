@@ -1,0 +1,25 @@
+id: extra-deliberation
+version: 0.1.0
+title: Deliberation council
+category: extra
+icon: "⚖️"
+summary: A decision council for architecture, technology and go/no-go software decisions - independent lens memos in parallel, a synthesis, a Contrarian who speaks last, and a decision memo for the person who decides.
+description: |
+  Pipeline **Deliberation** (`deliberation`). Input: the decision question (text) and optional supporting
+  documents; optionally a subset of council members.
+
+  1. A gate picks the council (default: all seven lenses) and writes the member list.
+  2. The members speak **independently and in parallel**, each through one lens - technical/architecture,
+     operability/reliability, security & compliance, user/customer impact, cost & delivery, long-term
+     maintainability, and the bold option (moonshot). Each researches the codebase read-only and writes a
+     memo: stance, confidence, reasoning, evidence, risks, recommendation.
+  3. A quorum gate checks that enough well-formed memos exist.
+  4. The orchestrator synthesises the memos into ranked options.
+  5. The **Contrarian speaks last**, attacking the synthesis with the strongest counter-case.
+  6. The memo writer produces `decision_memo.md`: ranked recommendations, every member's stance, dissent,
+     trade-offs, next actions and open questions for the person deciding; a gate checks its sections.
+
+  The council never changes the workspace. Add or edit a lens by editing a file in the harness's `lenses/`
+  folder.
+requires: [core]
+origin: AIFramework deliberation council (ideas)

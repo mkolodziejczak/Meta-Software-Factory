@@ -1,0 +1,18 @@
+id: feature-schedules
+version: 0.1.0
+title: Schedules
+category: feature
+icon: "⏰"
+summary: Recipes that run on a schedule (every weekday at 07:30, weekly, monthly, cron), with skip/queue rules for overlapping runs and catch-up after downtime; results land in the Inbox.
+description: |
+  Switches on the kernel's scheduler: a **schedule** field in the recipe editor, firing in the
+  studio's timezone, *skip / queue / run both* when the previous run is still going, *run late /
+  skip* when the server was down, and Inbox lines for skipped or queued firings. Any recipe can
+  also be started from a script with `POST /api/recipes/<id>/run`.
+
+  The factory ships no scheduled recipe: pick one of the factory's recipes and give it a
+  schedule (for example a weekly review run by a read-only team). Scheduled work should usually
+  watch and report, not change code: see `rules/schedules.md`.
+requires: [core]
+kernel_features: [schedules]
+origin: Swarm Studio schedules

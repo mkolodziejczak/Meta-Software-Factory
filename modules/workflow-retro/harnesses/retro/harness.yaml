@@ -1,0 +1,105 @@
+id: retro
+name: Retrospective
+version: 1
+description: >-
+  Looks back at this factory's own runs. Deterministic KPIs (runs by status, cost, duration, gate
+  failures by gate, retries, questions to people) and a knowledge health check, then an analyst
+  finds the failure patterns and the places people had to step in, and a synthesis writes
+  SUMMARY.md, FAILURES.md, RECOMMENDATIONS.md, DOCS_HEALTH.md and a machine-readable
+  recommendations.json, filed under knowledge/retros/<date>/. Each recommendation says whether it
+  concerns this project or the factory itself (a candidate to harvest back into the metafactory).
+icon: "🔁"
+color: "#7c3aed"
+tags: [factory, retro, kpi]
+notes: |
+  Read-only on the product and on past runs. Retro runs are excluded from their own statistics.
+
+inputs:
+  - name: since_days
+    kind: int
+    label: Look back (days, 0 = all runs)
+    default: 30
+  - name: focus
+    kind: text
+    label: Anything to look at in particular (optional)
+    required: false
+    help: A pipeline that keeps failing, a gate people complain about, cost.
+
+defaults:
+  timeout_s: 3600
+  allowed_tools: [Read, Write, Bash, Glob, Grep]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  retro_analyst:
+    id: retro_analyst
+    brief: agents/retro_analyst.md
+    label: Retro analyst
+    description: Finds failure patterns, recurring gate failures, wasted retries and where people had to step in, with evidence from the runs.
+    color: "#7c3aed"
+    icon: "🔬"
+  retro_synthesizer:
+    id: retro_synthesizer
+    brief: agents/retro_synthesizer.md
+    label: Retro writer
+    description: Writes the retro reports and the classified, prioritised recommendations.
+    color: "#5b21b6"
+    icon: "📝"
+
+artifacts:
+  kpis:                 {id: kpis,                 kind: json,      path: retro/kpis.json,                  description: "Per-run facts and aggregates: status, cost, duration, gate failures by gate, retries, questions"}
+  kpis_md:              {id: kpis_md,              kind: markdown,  path: retro/kpis.md,     summary: true,   description: The KPIs in readable form}
+  docs_health:          {id: docs_health,          kind: json,      path: retro/docs_health.json,           description: "Knowledge health: configure age, build_status cwds, codebase map freshness, broken references, previous recommendations"}
+  analysis:             {id: analysis,             kind: markdown,  path: retro/analysis.md, summary: true,   required: true, description: The analyst's findings with evidence}
+  patterns:             {id: patterns,             kind: json,      path: retro/patterns.json,              description: "{failure_patterns, gate_patterns, human_interventions, waste, correlations}"}
+  retro_out:            {id: retro_out,            kind: directory, path: retro/out,                        description: Folder filed as knowledge/retros/<date>/}
+  summary_md:           {id: summary_md,           kind: markdown,  path: retro/out/SUMMARY.md, summary: true}
+  failures_md:          {id: failures_md,          kind: markdown,  path: retro/out/FAILURES.md}
+  recommendations_md:   {id: recommendations_md,   kind: markdown,  path: retro/out/RECOMMENDATIONS.md}
+  docs_health_md:       {id: docs_health_md,       kind: markdown,  path: retro/out/DOCS_HEALTH.md}
+  recommendations_json: {id: recommendations_json, kind: json,      path: retro/out/recommendations.json,   description: "{recommendations: [{id, title, priority, scope: project|factory, category, target, problem, evidence, action, expected_impact}]}"}
+
+phases:
+  - id: kpis
+    type: gate
+    label: KPIs from past runs
+    run: ../../gates/retro_kpis.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [kpis, kpis_md]
+    timeout_s: 600
+
+  - id: docs_health
+    type: gate
+    label: Knowledge health
+    run: ../../gates/retro_docs_health.py
+    interpreter: [python]
+    on_fail: continue
+    produces: [docs_health]
+    timeout_s: 600
+
+  - id: analyze
+    type: agent
+    agent: retro_analyst
+    when: "vars.retro_run_count > 0"
+    produces: [analysis, patterns]
+    context: {docs: false, prior_summaries: true, artifacts: [kpis, docs_health], board: false}
+
+  - id: synthesize
+    type: agent
+    agent: retro_synthesizer
+    produces: [retro_out, summary_md, failures_md, recommendations_md, docs_health_md, recommendations_json]
+    context: {docs: false, prior_summaries: true, artifacts: [kpis, docs_health, analysis, patterns], board: false}
+
+  - id: install
+    type: gate
+    label: Validate and file the retro
+    run: ../../gates/retro_install.py
+    interpreter: [python]
+    on_fail: retry_previous
+    max_retries: 2

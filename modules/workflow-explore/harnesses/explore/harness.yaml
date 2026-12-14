@@ -1,0 +1,121 @@
+id: explore
+name: Explore the codebase
+version: 1
+description: >-
+  Maps the code every agent of this factory works on. A deterministic inventory and partitioning
+  of every repository, one analyst per partition in parallel (each writes a partition README and a
+  symbol map), a synthesis into REPO_MAP.md, ARCHITECTURE.md and DIRECTORY_MAP.md, then installs the
+  map into knowledge/codebase/ with the git SHAs it describes, so staleness can be checked later.
+icon: "🗺️"
+color: "#0369a1"
+tags: [factory, knowledge, explore]
+notes: |
+  Read-only on the product: agents write only into the run folder; the install gate replaces
+  knowledge/codebase/. Re-run when gates/explore_freshness.py reports the map stale.
+  Modes add focus: security (entry points, auth, input handling, secrets), migration (integration
+  points, API surface, breaking-change risk), architecture (module boundaries, dependency direction).
+
+inputs:
+  - name: mode
+    kind: choice
+    label: Focus
+    choices: [general, security, migration, architecture]
+    default: general
+    help: general maps everything; the others add a focused document and focus every analyst.
+  - name: depth
+    kind: choice
+    label: Depth
+    choices: [quick, standard, deep]
+    default: standard
+    help: quick skims exports, deep reads more of each file. Deeper means fewer directories per analyst.
+  - name: notes
+    kind: text
+    label: Anything the analysts should know (optional)
+    required: false
+    help: Areas to emphasise or ignore, known pain points.
+
+defaults:
+  timeout_s: 3600
+  allowed_tools: [Read, Write, Bash, Glob, Grep]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  explore_analyst:
+    id: explore_analyst
+    brief: agents/explore_analyst.md
+    label: Partition analyst
+    description: Maps one partition of the code - purpose, key files, public API, internal flow, integration points - within a reading budget.
+    color: "#0369a1"
+    icon: "🔎"
+  explore_synthesizer:
+    id: explore_synthesizer
+    brief: agents/explore_synthesizer.md
+    label: Cartographer
+    description: Merges the partition maps into REPO_MAP.md, ARCHITECTURE.md, DIRECTORY_MAP.md and the mode's focused documents.
+    color: "#1e3a8a"
+    icon: "🗺️"
+
+artifacts:
+  scan:              {id: scan,              kind: json,      path: explore/scan.json,                       description: "Inventory per repository: head_sha, files, extensions, top-level dirs, manifests, stacks"}
+  scan_md:           {id: scan_md,           kind: markdown,  path: explore/scan.md,          summary: true,  description: The inventory in readable form}
+  partitions:        {id: partitions,        kind: json,      path: explore/partitions.json,                 description: "{items: [{id, repo, repo_path, directories, file_count, estimated_tokens, line_budget, languages}]}"}
+  partition_readme:  {id: partition_readme,  kind: markdown,  path: "explore/partitions/{item}/README.md", summary: true, description: One partition's map}
+  partition_symbols: {id: partition_symbols, kind: markdown,  path: "explore/partitions/{item}/symbols.md", required: false, description: "Compact symbol map of the partition (max 60 lines)"}
+  codebase_docs:     {id: codebase_docs,     kind: directory, path: explore/codebase,                        description: Folder holding every synthesised document; installed as knowledge/codebase/}
+  repo_map:          {id: repo_map,          kind: markdown,  path: explore/codebase/REPO_MAP.md, summary: true, description: "Tier 0: compact symbol index of the whole codebase"}
+  architecture:      {id: architecture,      kind: markdown,  path: explore/codebase/ARCHITECTURE.md, summary: true, description: "Tier 1: how the system fits together, and which partition README to read for what"}
+  directory_map:     {id: directory_map,     kind: markdown,  path: explore/codebase/DIRECTORY_MAP.md,       description: Annotated directory tree}
+
+phases:
+  - id: scan
+    type: gate
+    label: Inventory
+    run: ../../gates/explore_scan.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [scan, scan_md]
+    timeout_s: 600
+
+  - id: partition
+    type: gate
+    label: Partition
+    run: ../../gates/explore_partition.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [partitions]
+    timeout_s: 600
+
+  - id: analyze
+    type: foreach
+    label: Analyse each partition
+    over: "artifacts.partitions"
+    item_id: id
+    concurrency: 4
+    isolation: none
+    shared_workspace_ok: true     # analysts only read the code and write their own partition folder
+    continue_on_error: true
+    body:
+      - id: analyze_partition
+        type: agent
+        agent: explore_analyst
+        produces: [partition_readme, partition_symbols]
+        context: {docs: false, prior_summaries: false, artifacts: [scan_md], item: true, board: false}
+
+  - id: synthesize
+    type: agent
+    agent: explore_synthesizer
+    produces: [codebase_docs, repo_map, architecture, directory_map]
+    context: {docs: false, prior_summaries: true, artifacts: [scan, partitions], board: false}
+
+  - id: install
+    type: gate
+    label: Install into knowledge/codebase
+    run: ../../gates/explore_install.py
+    interpreter: [python]
+    on_fail: retry_previous
+    max_retries: 1

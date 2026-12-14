@@ -17,6 +17,10 @@ os.environ.setdefault("SWARM_RUNS", str(_SCRATCH / "runs"))
 os.environ.setdefault("SWARM_DB", str(_SCRATCH / "runs" / "swarm.db"))
 os.environ.setdefault("SWARM_SETTINGS", str(_SCRATCH / "runs" / "settings.json"))
 os.environ.setdefault("SWARM_RECIPES", str(_SCRATCH / "recipes"))
+# The kernel ships no library of its own (modules provide it); the server reads the fixture one.
+os.environ.setdefault("SWARM_TEAMS", str(FIXTURES / "library" / "teams"))
+os.environ.setdefault("SWARM_PROCESSES", str(FIXTURES / "library" / "processes"))
+os.environ.setdefault("SWARM_LIBRARY", str(FIXTURES / "library" / "harnesses"))
 
 
 @pytest.fixture(autouse=True)

@@ -1,0 +1,20 @@
+id: stack-php
+version: 0.1.0
+title: PHP
+category: stack
+icon: "🐘"
+summary: Modern PHP standards (strict types, PSR layout via Composer, exceptions, PHPUnit/Pest behavioural tests, PHPStan/Psalm, PHP-CS-Fixer) and a syntax/static-analysis gate on changed files.
+description: |
+  - Rules: `rules/php.md`: strict types, Composer and PSR-4, typing, errors, security (SQL,
+    output escaping, secrets), framework conventions, testing with PHPUnit or Pest, tooling, pitfalls.
+  - Gate: `stack_php_lint.py` checks the PHP files changed in the working tree of every surface with a
+    `composer.json`: PHPStan (when configured and installed in `vendor/bin`), otherwise `php -l`.
+    Added as a check to the `implement` and `fix` steps of every process.
+requires: [core]
+suggest_when:
+  stack: [php]
+inserts:
+  - into: process:*
+    add_check: stack_php_lint.py
+    to_steps: [implement, fix]
+origin: new

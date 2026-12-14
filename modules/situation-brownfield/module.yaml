@@ -1,0 +1,21 @@
+id: situation-brownfield
+version: 0.1.0
+title: Brownfield
+category: situation
+icon: "🏚️"
+summary: Working in an existing codebase - read the factory's knowledge and the codebase map first, follow the conventions that are there, characterise behaviour before changing it, move in small reversible steps, respect the baseline.
+description: |
+  - Rules: `rules/brownfield.md`: read before you write, follow existing conventions, characterisation
+    tests around code you change that has none, small reversible steps, no drive-by refactors, the
+    test baseline, risky areas, and leaving knowledge better than you found it.
+  - Adds a ground rule to every process: read `knowledge/conventions.md` and the codebase map
+    before planning.
+  - Brings in **Explore** (`workflow-explore`), which maps the codebase and keeps that map fresh.
+requires: [core, workflow-explore]
+suggest_when:
+  situation: [brownfield]
+inserts:
+  - into: process:*
+    add_rule: "Existing codebase: before planning, read knowledge/project.md, knowledge/conventions.md and the codebase map in knowledge/ (run Explore if there is none or it is stale for the area you touch). Plans follow the conventions found there and name the existing code they reuse."
+    optional: true
+origin: AIFramework explore and install detection; Builder setup agent

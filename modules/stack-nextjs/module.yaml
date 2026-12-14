@@ -1,0 +1,17 @@
+id: stack-nextjs
+version: 0.1.0
+title: Next.js
+category: stack
+icon: "▲"
+summary: Next.js standards - App Router, server vs client components, data fetching and caching, server actions and route handlers, security at the server boundary, and testing.
+description: |
+  - Rules: `rules/nextjs.md`: App Router layout, the server/client component boundary, data fetching
+    and cache revalidation, server actions and route handlers as public endpoints, environment
+    variables, metadata, performance, testing (unit, component, Playwright e2e against a build).
+  - No gate of its own: `next build` is the framework's full check (type check and lint included)
+    and belongs in the build floor; the `stack-typescript` and `stack-javascript` gates give the fast
+    per-step checks. Pair with `stack-react`.
+requires: [core]
+suggest_when:
+  stack: [nextjs]
+origin: new, with AIFramework standards-frontend

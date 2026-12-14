@@ -1,0 +1,20 @@
+id: feature-standing-agents
+version: 0.1.0
+title: Standing agents
+category: feature
+icon: "🧠"
+summary: Agents you keep. Each has a home folder as its memory, a journal of past sessions and a remit; teams consult them (they answer) or delegate to them (they act within their remit).
+description: |
+  Switches on the kernel's standing agents: the **Agents** page, `agents/<id>/agent.yaml`,
+  consult and delegate channels from teams (`swarm ask <agent> …` / `swarm tell <agent> …`),
+  per-agent journals and memory, and `swarm login <agent>` for connectors.
+
+  The factory ships no standing agents: they hold memory about a person or a project, so you
+  create your own on the Agents page (or describe one and let the assistant draft it). A
+  standing agent's home lives outside the project's repository.
+
+  Rule added: `rules/standing-agents.md`, how team members consult a standing agent and treat
+  its answers.
+requires: [core]
+kernel_features: [standing_agents]
+origin: Swarm Studio standing agents

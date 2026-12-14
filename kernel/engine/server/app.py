@@ -60,7 +60,9 @@ from swarm.state import RunState, utc_now
 from swarm import factory as factory_mod
 from swarm import modules as modules_mod
 
-ROOT = Path(__file__).resolve().parents[2]
+from swarm import factory as _factory  # noqa: E402
+
+ROOT = _factory.root()
 LIBRARY_DIR = Path(os.getenv("SWARM_LIBRARY", ROOT / "harnesses"))
 RUNS_DIR = Path(os.getenv("SWARM_RUNS", ROOT / "runs"))
 DB_PATH = Path(os.getenv("SWARM_DB", RUNS_DIR / "swarm.db"))
@@ -1031,6 +1033,7 @@ def ingest_events(events: list[dict[str, Any]]) -> dict[str, int]:
         # Ingest bypasses the bus (it keeps the child run's own sequence numbers),
         # so hooks that live on the bus must be called here too.
         _on_question_event(e)
+        MODULES.emit(e)
         n += 1
     return {"ingested": n}
 

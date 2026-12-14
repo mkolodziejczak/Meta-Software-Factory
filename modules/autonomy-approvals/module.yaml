@@ -1,0 +1,62 @@
+id: autonomy-approvals
+version: 0.1.0
+title: Approvals
+category: autonomy
+icon: "✋"
+summary: Where the factory stops for you. Approval after the plan, before anything is merged, pushed or deployed, and an Inbox alert when a run's spend crosses your limit.
+description: |
+  Choose the approval points (question *points*):
+
+  - **plan**: after the plan step of every process, the lead summarises the plan and asks
+    `swarm ask user "…" --kind approval`; *approve* continues, *revise* reworks the plan per your
+    note and asks again, *reject* stops the run with a report.
+  - **before-merge**: nothing is merged, pushed to a shared branch, or turned into a pull request
+    ready for review without your approval.
+  - **before-deploy**: nothing is deployed, released or migrated on a shared environment without
+    your approval.
+  - **spend-over**: when a run's accumulated cost crosses *spend_limit_usd*, an Inbox item and a
+    warning on the run tell you (the limit is editable at runtime in **Settings → Modules**).
+
+  The active points are written to `rules/approvals.md` (every agent reads it). A step
+  `approve_plan` is added after the `plan` step of every process that has one; it does nothing
+  when *plan* is not an approval point. Status: `GET /api/m/autonomy-approvals/status`, or
+  `factory approvals`.
+requires: [core]
+questions:
+  - id: points
+    label: Where must the factory stop for your approval?
+    kind: list
+    default: [plan, before-merge]
+    choices: [plan, before-merge, before-deploy, spend-over]
+    help: Any of plan, before-merge, before-deploy, spend-over.
+  - id: spend_limit_usd
+    label: Alert when one run has spent more than (USD)
+    kind: int
+    default: 20
+    help: Used by the spend-over point; editable later in Settings.
+inserts:
+  - into: process:*
+    after: plan
+    optional: true
+    step:
+      id: approve_plan
+      title: Get the plan approved
+      instructions: |
+        Read `rules/approvals.md` in the factory folder. If **plan** is not listed there as an
+        approval point, this step is done: move on without asking.
+        Otherwise write a short summary of the plan for the person: the goal in one line, the
+        approach, the files and interfaces it changes, the decisions taken and their alternatives,
+        risks, and what will not be done. Ask for approval with
+        `swarm ask user "<that summary>" --kind approval` and wait for the answer.
+        - approve: continue with the next step, unchanged.
+        - revise: rework the plan as the note says (with the role that wrote it), then ask again.
+        - reject: do not implement anything; write the final report saying the plan was rejected
+          and why, and stop.
+      done_when: The person approved the plan (or plan approval is not an approval point), or the run was stopped after a rejection and the report says so.
+  - into: process:*
+    add_rule: "Stop for the person's approval at every approval point in rules/approvals.md, with `swarm ask user \"…\" --kind approval`: approve continues, revise means rework per the note and ask again, reject means stop and report."
+    optional: true
+  - into: team:*
+    add_rule: "Stop for the person's approval at every approval point in rules/approvals.md, with `swarm ask user \"…\" --kind approval`; only the lead asks."
+    optional: true
+origin: Meta Software Factory design (autonomy axis); Swarm Studio ask-user approvals

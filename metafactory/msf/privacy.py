@@ -15,27 +15,20 @@ from pathlib import Path
 MARK_BEGIN = "# >>> software factory (local only, never committed)"
 MARK_END = "# <<< software factory"
 
-# Paths a factory may create inside a workspace repository. Session-only subagent files use the
-# kernel's `swarm__` prefix; interactive renders use `factory-`.
-PATTERNS = [
-    "/.factory/",
-    ".claude/agents/swarm__*",
-    ".codex/agents/swarm__*",
-    ".github/agents/swarm__*",
-    ".pi/agents/swarm__*",
-    ".claude/agents/factory-*",
-    ".claude/skills/factory-*/",
-    ".codex/agents/factory-*",
-    ".agents/skills/factory-*/",
-    ".github/agents/factory-*",
-    ".github/skills/factory-*/",
-    ".pi/agents/factory-*",
-    ".pi/skills/factory-*/",
-    "CLAUDE.local.md",
-    ".claude/settings.local.json",
-    "AGENTS.override.md",
-    ".factory-*",
-]
+def _kernel_patterns() -> list[str]:
+    """The single list lives in the kernel (kernel/engine/swarm/privacy.py); read it from there."""
+    import ast  # noqa: PLC0415
+
+    from msf.catalog import repo_root  # noqa: PLC0415
+
+    src = (repo_root() / "kernel" / "engine" / "swarm" / "privacy.py").read_text(encoding="utf-8")
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "PATTERNS" for t in node.targets):
+            return list(ast.literal_eval(node.value))
+    raise RuntimeError("PATTERNS not found in kernel privacy module")
+
+
+PATTERNS = _kernel_patterns()
 
 
 def git_dir(path: Path) -> Path | None:

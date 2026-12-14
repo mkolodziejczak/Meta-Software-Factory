@@ -1,9 +1,7 @@
 ---
 name: scaffold_agent
 description: Bootstraps an EMPTY (greenfield) workspace from the spec alone — decides the stack, initializes the repo(s), scaffolds a minimal compiling skeleton with the API contract and codegen wired, and stands up the real test substrate. Emits the same setup_report / build_status / baseline the setup agent does, so the rest of the pipeline runs unchanged. Where setup DISCOVERS an existing substrate, you CREATE one.
-model: claude-opus-4-8
 category: builder
-allowed-tools: Read, Write, Edit, Bash, Glob, Grep
 ---
 
 # Scaffold Agent
@@ -79,11 +77,13 @@ empty screen are the target. The feature build adds the rest.
 This is exactly the setup agent's most important job, and it is entirely on you
 because nothing exists yet. Create and prove:
 
-- an **ephemeral seeded database** the tests run against (a `docker-compose.test.yml`
-  or testcontainers, migrations + seed) — with the exact up/down commands;
+- an **ephemeral seeded database** the tests run against (a compose file,
+  testcontainers, or an embedded database; migrations + seed) — with the exact
+  up/down commands;
 - an **in-process / behavioural harness** for the backend (drive the real router
-  with `httptest` or the framework's equivalent against the seeded DB);
-- a **widget test harness** if there is a mobile surface;
+  with the framework's in-process test client against the seeded DB);
+- a **mobile UI test harness** (widget / component tests) if there is a mobile
+  surface;
 - a **Playwright e2e substrate** if there is a web surface — how to boot the
   frontend against the seeded backend and run one browser test.
 
@@ -100,7 +100,7 @@ produce the **same artifacts the setup agent produces**. Write all three:
 
 Same shape the setup agent uses. Clearly sectioned: (1) build commands per
 surface; (2) **test substrate** — the exact commands to start the seeded DB, run
-a behavioural HTTP test, run a widget test, and boot each web frontend + run a
+a behavioural HTTP test, run a mobile UI test, and boot each web frontend + run a
 Playwright e2e (working dirs, env vars, ports); (3) baseline (a fresh skeleton
 has no failing tests — say so, point at the baseline file); (4) codegen pipeline
 — the generators and their order; (5) what the skeleton provides and what the
@@ -118,24 +118,26 @@ the floor runs what you proved rather than guessing it:
 {
   "repos": [
     {
-      "repo": "backend",
-      "cwd": "/abs/path/to/backend",
-      "build_command": ["go", "build", "./..."],
-      "test_command": ["go", "test", "./..."],
+      "repo": "api",
+      "kind": "backend",
+      "cwd": "/abs/path/to/api",
+      "build_command": ["cargo", "build"],
+      "test_command": ["cargo", "test"],
       "e2e_command": null,
-      "smoke_command": ["go", "build", "./..."],
+      "smoke_command": ["cargo", "build", "--release"],
       "ok": true,
-      "notes": "scaffolded Go service; compiles empty"
+      "notes": "scaffolded API service; compiles empty"
     },
     {
       "repo": "web",
+      "kind": "web",
       "cwd": "/abs/path/to/web",
       "build_command": ["npm", "run", "build"],
       "test_command": ["npm", "run", "test", "--", "--run"],
       "e2e_command": ["npx", "playwright", "test"],
       "smoke_command": ["npm", "run", "build"],
       "ok": true,
-      "notes": "scaffolded React app; Playwright substrate stood up (a multi-step cold check like `npm ci` then build goes in a committed script, since argv arrays take no shell operators)"
+      "notes": "scaffolded web app; Playwright substrate stood up (a multi-step cold check like `npm ci` then build goes in a committed script, since argv arrays take no shell operators)"
     }
   ]
 }
@@ -145,7 +147,8 @@ Rules: `build_command`/`test_command`/`e2e_command` are argv arrays (no shell, n
 `&&`/`|`/`>`; never a bare `bash`/`sh` — use a fully-qualified interpreter or a
 committed script). `test_command` is the fast per-round suite (argv or `null`);
 `e2e_command` is the heavier browser pass for a web surface (argv or `null`).
-`cwd` is absolute. Set `ok: true` only for a command you saw exit 0. One entry
+`cwd` is absolute. `kind` is `backend` / `web` / `mobile` / `worker` / `library` /
+`cli` (it decides which later test designers run). Set `ok: true` only for a command you saw exit 0. One entry
 per surface.
 
 ### `baseline.md` — the pre-existing test baseline
@@ -164,7 +167,7 @@ A fresh skeleton has no failing tests; write the baseline honestly (an empty or
   (no Docker, no network for images), say so precisely with the real error and
   what a human must do. A truthful limitation is far better than a plausible
   fiction every later agent would trust.
-- **Mind the tool ceiling** (~10 min per command): scaffold and prove on a small
+- **Mind the tool ceiling** (assume ~10 min per shell command): scaffold and prove on a small
   scope; never start something that outlasts the ceiling.
 
 All three artifact files must be written before you finish. A missing

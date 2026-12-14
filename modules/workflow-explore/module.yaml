@@ -1,0 +1,25 @@
+id: workflow-explore
+version: 0.1.0
+title: Explore (codebase map)
+category: workflow
+icon: "🗺️"
+summary: A gated pipeline that maps the codebase in parallel partitions and installs REPO_MAP.md, ARCHITECTURE.md and DIRECTORY_MAP.md into knowledge/codebase/, with a freshness gate that says when the map is stale.
+description: |
+  - Pipeline **Explore**: inventory (gate) → partition by directory size (gate, deterministic bin
+    packing per repository) → one analyst per partition, in parallel → synthesis into
+    `REPO_MAP.md`, `ARCHITECTURE.md`, `DIRECTORY_MAP.md` (+ focus documents for security, migration or
+    architecture) → install into `knowledge/codebase/` with the git SHA of every repository.
+  - Inputs: focus (general / security / migration / architecture) and depth (quick / standard / deep).
+  - Gate `explore_freshness.py`: advisory check, usable as a `check:` on any process step or by hand;
+    sets `vars.codebase_stale` and lists the partitions touched by commits since the map was made.
+  - Rule `codebase-map.md`: agents read the map before planning, and verify it against the source.
+requires: [core]
+conflicts: []
+suggest_when:
+  situation: [brownfield]
+kernel_features: []
+inserts: []
+questions: []
+python_dependencies: []
+coding_agents: []
+origin: AIFramework explore workflow (scan, partition, analyze, synthesize agents; partition and freshness scripts)

@@ -21,7 +21,7 @@ import jinja2
 import yaml
 
 from msf import __version__
-from msf.catalog import Catalog, Module, repo_root, tree_hash
+from msf.catalog import Catalog, Module, repo_root, tree_hash, walk_files
 from msf.inserts import apply as apply_insert
 from msf.model import Lock, LockedFile, Profile
 
@@ -48,7 +48,22 @@ def kernel_dir() -> Path:
     return repo_root() / "kernel"
 
 
+_KV_CACHE: dict[str, tuple[float, dict[str, str]]] = {}
+
+
 def kernel_version() -> dict[str, str]:
+    """Version and content hash of the kernel (cached for a few seconds: one generation asks twice)."""
+    import time  # noqa: PLC0415
+
+    hit = _KV_CACHE.get("k")
+    if hit and time.time() - hit[0] < 5:
+        return hit[1]
+    v = _kernel_version()
+    _KV_CACHE["k"] = (time.time(), v)
+    return v
+
+
+def _kernel_version() -> dict[str, str]:
     k = kernel_dir()
     version = (k / "VERSION").read_text(encoding="utf-8").strip() if (k / "VERSION").exists() else "0.0.0"
     return {"version": version, "hash": tree_hash(k, skip=tuple(KERNEL_SKIP_DIRS))}
@@ -84,6 +99,7 @@ class Assembler:
         self.catalog = catalog
         self.out = out
         self.origins: dict[str, str] = {}
+        self.hashes: dict[str, str] = {}  # sha of what _place wrote; anything changed later is re-hashed
         self.modified_by: dict[str, list[str]] = {}
         self.warnings: list[str] = []
         self.modules: list[Module] = []
@@ -98,13 +114,14 @@ class Assembler:
         if dst.exists() and not overwrite_ok:
             raise GenerateError(f"{rel}: provided by both {self.origins.get(rel, '?')} and {origin}")
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
+        data = src.read_bytes()
+        dst.write_bytes(data)
+        self.hashes[rel] = hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
         self.origins[rel] = origin
 
     def _copy_tree(self, src: Path, dst: Path, origin_prefix: str, *, skip_dirs: set[str] = KERNEL_SKIP_DIRS) -> None:
-        for p in sorted(src.rglob("*")):
-            relparts = p.relative_to(src).parts
-            if any(part in skip_dirs for part in relparts) or not p.is_file() or p.name in KERNEL_SKIP_FILES:
+        for p in walk_files(src, tuple(skip_dirs)):
+            if p.name in KERNEL_SKIP_FILES:
                 continue
             self._place(p, dst / p.relative_to(src), f"{origin_prefix}{p.relative_to(src).as_posix()}")
 
@@ -213,6 +230,7 @@ class Assembler:
         p = self.out / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
+        self.hashes.pop(rel, None)
         self.origins[rel] = f"generated:{what}"
 
     def _factory_yaml(self) -> None:
@@ -307,13 +325,12 @@ Other commands: `factory info`, `factory doctor`, `factory interactive <claude|c
 
     def _lock(self) -> Lock:
         files: dict[str, LockedFile] = {}
-        for p in sorted(self.out.rglob("*")):
-            if not p.is_file():
-                continue
+        for p in walk_files(self.out, (".venv", "node_modules", "__pycache__", ".git", "dist", "runs")):
             rel = self.rel(p)
             if rel.startswith(("runs/", "studio/dist/", "studio/node_modules/")) or "/.venv/" in f"/{rel}" or "__pycache__" in rel:
                 continue
-            files[rel] = LockedFile(sha256=_sha(p), origin=self.origins.get(rel, "generated:unknown"), modified_by=self.modified_by.get(rel, []))
+            known = self.hashes.get(rel) if rel not in self.modified_by else None
+            files[rel] = LockedFile(sha256=known or _sha(p), origin=self.origins.get(rel, "generated:unknown"), modified_by=self.modified_by.get(rel, []))
         lock = Lock(
             msf_version=__version__,
             generated_at=datetime.now(timezone.utc).replace(microsecond=0).isoformat(),

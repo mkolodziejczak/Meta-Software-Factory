@@ -33,7 +33,9 @@ from swarm.state import RunState
 
 EXIT_RATE_LIMITED = 75  # EX_TEMPFAIL — a supervisor relaunches after the window reopens
 
-ROOT = Path(__file__).resolve().parents[2]
+from swarm import factory as _factory  # noqa: E402
+
+ROOT = _factory.root()
 DEFAULT_LIBRARY = Path(os.getenv("SWARM_LIBRARY", ROOT / "harnesses"))
 DEFAULT_RUNS = Path(os.getenv("SWARM_RUNS", ROOT / "runs"))
 DEFAULT_AGENTS = Path(os.getenv("SWARM_AGENTS", ROOT / "agents"))
@@ -106,6 +108,11 @@ def _execute(state: RunState, spec, harness_dir: Path, lib: Library, on_limit: s
     bus = EventBus()
     bus.subscribe(stdout_sink)
     bus.subscribe(JsonlFileSink(str(Path(state.run_dir) / "events.jsonl")))
+    if not os.environ.get("SWARM_SERVER_URL"):
+        # No server to report to: the factory's modules see this run's events here.
+        from swarm import modules as modules_mod  # noqa: PLC0415
+
+        bus.subscribe(modules_mod.load().emit)
     runner = Runner(spec, harness_dir, state, bus, library=lib, on_limit=on_limit)
     try:
         final = runner.run()
@@ -148,6 +155,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     from swarm.playbook import lead_home
 
     workspace = args.workspace
+    if workspace in (None, "") and not lead_home(spec):
+        from swarm import factory as factory_mod  # noqa: PLC0415
+
+        dflt = factory_mod.config().default_workspace()
+        if dflt:
+            workspace = str(dflt)
+            print(f"workspace: {workspace} (the factory's)")
     if workspace in (None, "", "."):
         home = lead_home(spec)
         if home:
@@ -671,6 +685,150 @@ def cmd_agents(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_interactive(args: argparse.Namespace) -> int:
+    from swarm import interactive  # noqa: PLC0415
+
+    wss = interactive.workspaces()
+    if args.workspace:
+        wss = [Path(args.workspace).resolve()]
+    if not wss:
+        print("no workspace: this factory lists none in factory.yaml (pass --workspace)", file=sys.stderr)
+        return 1
+    clis = list(interactive.CLIS) if args.cli == "all" else [args.cli]
+    for ws in wss:
+        if args.clean:
+            removed = interactive.clean(ws, None if args.cli == "all" else args.cli)
+            print(f"{ws}: removed {len(removed)} item(s)")
+            continue
+        for cli in clis:
+            plan = interactive.plan(ws, cli)
+            names = sorted(plan.files) + [k + "/" for k in sorted(plan.copies)]
+            if args.dry_run:
+                print(f"{ws} [{cli}] would write {len(names)}: " + ", ".join(names))
+            else:
+                interactive.apply(plan, cli)
+                print(f"{ws} [{cli}] wrote {len(names)}: " + ", ".join(names))
+            for n in plan.notes:
+                print(f"  note: {n}")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    import shutil as _sh  # noqa: PLC0415
+
+    from swarm import factory as factory_mod  # noqa: PLC0415
+    from swarm import modules as modules_mod  # noqa: PLC0415
+    from swarm import privacy  # noqa: PLC0415
+    from swarm.providers import list_providers  # noqa: PLC0415
+
+    cfg = factory_mod.config()
+    root = factory_mod.root()
+    problems: list[str] = []
+    lines: list[str] = [f"factory {cfg.name} at {root}"]
+    repos: dict[str, Path] = {}
+    for cand in [root.parent, *[p for _, p in cfg.workspace_paths()]]:
+        r = privacy.repo_root(cand) if cand.exists() else None
+        if r is not None:
+            repos[str(r)] = r
+    for w, p in cfg.workspace_paths():
+        if not p.exists():
+            problems.append(f"workspace {w.id}: {p} does not exist")
+    if args.fix:
+        for r in repos.values():
+            privacy.exclude(r)
+    if args.install_hook:
+        for r in repos.values():
+            lines.append(f"hook {r}: {privacy.install_hook(r)}")
+    for r in repos.values():
+        rep = privacy.check_repo(r)
+        lines.append(f"repo {r}: excluded={'yes' if rep.excluded else 'NO'} hook={rep.hook}")
+        if not rep.excluded:
+            problems.append(f"{r}: factory paths are not excluded (run `factory doctor --fix`)")
+        if rep.tracked:
+            problems.append(f"{r}: TRACKED factory files (remove them from git history): {', '.join(rep.tracked[:10])}")
+        if rep.visible:
+            problems.append(f"{r}: git sees factory files: {', '.join(rep.visible[:10])}")
+    reg = modules_mod.load()
+    for mid, err in reg.errors.items():
+        problems.append(f"module {mid} failed to load: {err.strip().splitlines()[-1] if err.strip() else err}")
+    installed = [p["id"] for p in list_providers() if p.get("installed")]
+    lines.append("coding agents installed: " + (", ".join(installed) or "none"))
+    if not installed:
+        problems.append("no coding agent CLI is installed (claude, codex, copilot or pi)")
+    if not (root / "knowledge" / "configured.json").exists():
+        lines.append("knowledge: not configured yet; run the Configure pipeline (`factory run configure`)")
+    if not (root / "studio" / "dist" / "index.html").exists():
+        problems.append("studio/dist is missing: build the studio (cd studio && npm ci && npm run build)")
+    if not _sh.which("git"):
+        problems.append("git is not on PATH")
+    print("\n".join(lines))
+    for p in problems:
+        print(f"PROBLEM: {p}")
+    print("ok" if not problems else f"{len(problems)} problem(s)")
+    return 0 if not problems else 1
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    """Run one of the factory's gates by hand, outside any run."""
+    import json as _json  # noqa: PLC0415
+    import subprocess as _sp  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    from swarm import factory as factory_mod  # noqa: PLC0415
+
+    gates = factory_mod.gates_dir()
+    name = args.name if args.name.endswith(".py") else args.name + ".py"
+    script = gates / name
+    if not script.is_file():
+        avail = sorted(p.stem for p in gates.glob("*.py") if not p.name.startswith("_")) if gates.is_dir() else []
+        print(f"no gate {name} in {gates}; available: {', '.join(avail) or 'none'}", file=sys.stderr)
+        return 2
+    ws = Path(args.workspace).resolve() if args.workspace else (factory_mod.config().default_workspace() or Path.cwd())
+    run_dir = Path(tempfile.mkdtemp(prefix="factory-gate-"))
+    ctx = {"run_id": "manual", "harness_id": "manual", "harness_dir": str(gates), "workspace": str(ws), "run_dir": str(run_dir),
+           "phase_id": args.name, "item": None, "item_id": None, "round": None, "inputs": {}, "vars": {}, "artifacts": {}, "doc_paths": [], "repos": []}
+    env = {**os.environ, "SWARM_GATE_CONTEXT": _json.dumps(ctx), "PYTHONIOENCODING": "utf-8"}
+    proc = _sp.run([sys.executable, str(script)], cwd=str(ws), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    if args.verbose and proc.stderr:
+        print(proc.stderr, file=sys.stderr)
+    verdict = None
+    for line in reversed(proc.stdout.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                verdict = _json.loads(line)
+                break
+            except ValueError:
+                continue
+    if verdict is None:
+        print(f"FAIL {name}: no verdict ({proc.returncode})\n{(proc.stderr or proc.stdout)[-1500:]}")
+        return 1
+    print(("PASS " if verdict.get("passed") else "FAIL ") + f"{name}: {verdict.get('reason', '')}")
+    if args.verbose and verdict.get("detail"):
+        print(_json.dumps(verdict["detail"], indent=2)[:4000])
+    return 0 if verdict.get("passed") else 1
+
+
+def cmd_lifecycle(args: argparse.Namespace) -> int:
+    """`factory upgrade` / `factory harvest`: done by the metafactory that generated this factory."""
+    import shutil as _sh  # noqa: PLC0415
+    import subprocess as _sp  # noqa: PLC0415
+
+    from swarm import factory as factory_mod  # noqa: PLC0415
+
+    repo = (factory_mod.config().metafactory or {}).get("repo")
+    if not repo or not (Path(repo) / "metafactory" / "pyproject.toml").exists():
+        print(f"this factory's metafactory is not reachable ({repo or 'not recorded'}); upgrade and harvest run from it", file=sys.stderr)
+        return 2
+    uv = _sh.which("uv")
+    if not uv:
+        print("uv is not on PATH", file=sys.stderr)
+        return 2
+    argv = [uv, "run", "--project", str(Path(repo) / "metafactory"), "msf", args.cmd, str(factory_mod.root()), *args.rest]
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("VIRTUAL_ENV", "FACTORY_ROOT"))}
+    return _sp.run(argv, env=env, check=False).returncode
+
+
 def cmd_info(args: argparse.Namespace) -> int:
     import json  # noqa: PLC0415
 
@@ -790,6 +948,30 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--port", type=int, default=cfg.port)
     s.add_argument("--reload", action="store_true")
     s.set_defaults(fn=cmd_serve)
+
+    ia = sub.add_parser("interactive", help="render the factory's roles, skills and standards for a plain coding-agent session in each workspace")
+    ia.add_argument("cli", choices=["claude", "codex", "copilot", "pi", "all"])
+    ia.add_argument("--workspace", default=None, help="only this folder (default: every workspace of the factory)")
+    ia.add_argument("--dry-run", dest="dry_run", action="store_true")
+    ia.add_argument("--clean", action="store_true", help="remove what was rendered")
+    ia.set_defaults(fn=cmd_interactive)
+
+    dr = sub.add_parser("doctor", help="check the factory: privacy in every repository, modules, coding agents, studio")
+    dr.add_argument("--fix", action="store_true", help="(re)write the git exclusions")
+    dr.add_argument("--install-hook", dest="install_hook", action="store_true", help="install a local pre-commit hook refusing factory files")
+    dr.set_defaults(fn=cmd_doctor)
+
+    gt = sub.add_parser("gate", help="run one of the factory's gates now (e.g. build_floor, regression_floor, smoke)")
+    gt.add_argument("name")
+    gt.add_argument("--workspace", default=None)
+    gt.add_argument("--verbose", "-v", action="store_true")
+    gt.set_defaults(fn=cmd_gate)
+
+    for name, helptext in (("upgrade", "bring this factory to the metafactory's current kernel and modules (keeps local changes; --dry-run)"),
+                           ("harvest", "what this factory changed locally, mapped to the metafactory's catalog (--apply to propose it)")):
+        lp = sub.add_parser(name, help=helptext)
+        lp.add_argument("rest", nargs=argparse.REMAINDER)
+        lp.set_defaults(fn=cmd_lifecycle)
 
     fi = sub.add_parser("info", help="this factory: identity, workspaces, modules, features (JSON)")
     fi.set_defaults(fn=cmd_info)

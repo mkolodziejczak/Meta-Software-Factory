@@ -1,0 +1,18 @@
+# The metafactory app itself: `uv run msf self` generates it into .metafactory/ (gitignored).
+name: metafactory
+title: Meta Software Factory
+description: Designs, generates, upgrades and harvests software factories.
+kind: metafactory
+situation: brownfield
+workspaces:
+  - id: repo
+    path: .
+    shape: cli
+    stack: [python, typescript, react]
+    description: The Meta-Software-Factory repository (kernel, catalog, generator).
+ux: [tool-summaries, themes, hotkeys]
+interactive: false
+coding_agents:
+  default: ""
+  allowed: [claude, codex, copilot, pi]
+port: 8700

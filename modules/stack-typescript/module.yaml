@@ -1,0 +1,24 @@
+id: stack-typescript
+version: 0.1.0
+title: TypeScript
+category: stack
+icon: "🔷"
+summary: TypeScript standards (strict types, module layout, error handling, behavioural tests with the project's runner, tsc/eslint) and a tsc --noEmit gate on every implement and fix step.
+description: |
+  - Rules: `rules/typescript.md`: package manager detection, strict typing (no `any`, `unknown` at the
+    boundaries, runtime validation of external data), modules and layout, errors, async, testing
+    (vitest/jest/node:test), lint/format, common pitfalls.
+  - Gate: `stack_typescript_lint.py` runs the project's own `tsc --noEmit -p tsconfig.json` in every
+    surface with a `tsconfig.json`. It fails only on type errors in files changed in the working tree,
+    so pre-existing errors in a brownfield codebase do not block work (an error your change causes in
+    an untouched file is left to the build and the reviewer), and skips a surface whose
+    `node_modules` are not installed. Added as a check to the `implement` and `fix` steps of every
+    process.
+requires: [core]
+suggest_when:
+  stack: [typescript]
+inserts:
+  - into: process:*
+    add_check: stack_typescript_lint.py
+    to_steps: [implement, fix]
+origin: AIFramework standards-typescript, extended

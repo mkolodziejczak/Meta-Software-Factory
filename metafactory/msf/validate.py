@@ -233,6 +233,8 @@ def interactive_dry_run(factory_dir: Path, clis: list[str]) -> tuple[bool, str]:
         proc = factory_cli(factory_dir, "interactive", cli, "--dry-run")
         if proc.returncode != 0:
             problems.append(f"{cli}: {(proc.stderr or proc.stdout).strip()[-500:]}")
+    if not clis:
+        return True, "interactive use not requested by the profile"
     return (not problems), ("; ".join(problems) if problems else f"renders for {', '.join(clis)}")
 
 

@@ -559,23 +559,25 @@ def compile_playbook(spec: HarnessSpec) -> None:
 
 
 def check_phases(s: Step) -> list[Any]:
-    """A step's ``check`` scripts as gate phases: a failure retries the step's owner."""
+    """A step's ``check`` scripts as ONE gate phase (swarm/gate_chain.py runs them in order):
+    whichever check fails, the step's owner gets the work back with that check's reason."""
     import sys  # noqa: PLC0415
 
     from swarm import factory  # noqa: PLC0415
     from swarm.spec import GatePhase  # noqa: PLC0415
 
-    out = []
-    for n, script in enumerate(s.check, 1):
+    if not s.check:
+        return []
+    paths = []
+    for script in s.check:
         path = Path(script)
-        if not path.is_absolute():
-            path = factory.gates_dir() / script
-        out.append(GatePhase(
-            id=f"{s.id}_check{n}", label=f"Check: {path.stem.replace('_', ' ')}", run=str(path),
-            interpreter=[sys.executable], on_fail="retry_previous" if n == 1 else "halt",
-            max_retries=s.check_retries if n == 1 else 0,
-        ))
-    return out
+        paths.append(str(path if path.is_absolute() else factory.gates_dir() / script))
+    chain = Path(__file__).with_name("gate_chain.py")
+    label = "Check: " + ", ".join(Path(p).stem.replace("_", " ") for p in paths)
+    return [GatePhase(
+        id=f"{s.id}_check", label=label, run=str(chain), args=paths,
+        interpreter=[sys.executable], on_fail="retry_previous", max_retries=s.check_retries,
+    )]
 
 
 REPLY_NOTE = (

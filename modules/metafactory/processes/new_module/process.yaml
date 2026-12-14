@@ -1,0 +1,38 @@
+id: new_module
+name: New module
+description: Design, write and verify a new catalog module (or a substantial change to one) end to end.
+icon: "🧩"
+tags: [metafactory]
+default_team: metafactory_team
+steps:
+  - id: setup
+    title: Understand the need
+    instructions: Read docs/MODULES.md and docs/DESIGN.md. Run `swarm msf catalog`. Find the modules closest to what is asked and read them. State what the module is for, which projects select it, and what already exists that it builds on or must not duplicate.
+    done_when: The purpose, the category and the overlaps with existing modules are written down.
+  - id: plan
+    title: Design the module
+    instructions: Have the module engineer write the design - id, category, requires/conflicts, suggest_when, every file it will contain, every insert (target, anchor, action), its questions and templates, and how it will be verified. Send it back if anything checkable is left as prose.
+    done_when: A design exists that names every file and insert and the verification.
+    assign: module engineer
+  - id: implement
+    title: Write it
+    instructions: The module engineer writes the module per the design.
+    done_when: The module folder is complete and `uv run msf show <id>` lists what the design says.
+    assign: module engineer
+  - id: tests
+    title: Verify by generating
+    instructions: Run `cd metafactory && uv run pytest -q`. Write a small profile that selects the module (and the modules it is meant to work with) into a temporary folder and run `uv run msf generate <profile> --out <tmp>/f --no-place`. Every validation gate must pass. Read the generated factory's files the module produced; confirm each insert landed where intended.
+    done_when: Catalog tests pass, the generation's gates all pass, and the inserts are confirmed in the generated files.
+    assign: module engineer
+  - id: review
+    title: Review
+    instructions: Review the module against docs/MODULES.md - universality, every-CLI wording, gates over prose, ids, version - and against what was asked. Fix what you find (or have the module engineer fix it) and re-run the verification.
+    done_when: The module passes review and the verification still passes.
+  - id: report
+    title: Report
+    instructions: What the module does, which profiles select it, what it adds to a factory (files, inserts, gates), how it was verified (commands and results), and what is left.
+    done_when: The report is written and every claim in it was checked.
+rules:
+  - A module is done when a generated factory using it passes every validation gate, not when its files exist.
+verification: Re-run `uv run pytest -q` in metafactory/ and one generation with the module before the report.
+memory: conversation

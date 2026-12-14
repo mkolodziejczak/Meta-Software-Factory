@@ -10,7 +10,7 @@ icon: "🏗️"
 color: "#c2410c"
 tags: [software, build, tdd]
 notes: |
-  Port of Builder-Harness (harness/Builder-Harness/.claude). The intelligence is in the agent
+  Port of Builder-Harness. The intelligence is in the agent
   briefs under agents/; the gates under gates/ are the thin deterministic floors — they never judge
   whether a feature is *correct*, only whether it builds, whether anything NEW broke against the
   baseline, and whether the coverage ledger is honest.
@@ -73,7 +73,7 @@ agents:
     id: mobile_test_designer
     brief: agents/mobile_test_designer.md
     label: Mobile tests
-    description: Flutter widget tests, writable only once the screens exist and the client is regenerated.
+    description: Mobile UI tests (widget / component / native UI) on the real screens, writable only once the screens exist and the client is regenerated.
     color: "#b45309"
     icon: "📱"
   web_test_designer:

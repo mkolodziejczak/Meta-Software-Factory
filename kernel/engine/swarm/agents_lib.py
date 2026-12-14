@@ -34,7 +34,9 @@ def default_root() -> Path:
     env = os.getenv("SWARM_AGENTS")
     if env:
         return Path(env)
-    return Path(__file__).resolve().parents[2] / "agents"
+    from swarm import factory  # noqa: PLC0415
+
+    return factory.root() / "agents"
 
 
 class SharedAgent(BaseModel):

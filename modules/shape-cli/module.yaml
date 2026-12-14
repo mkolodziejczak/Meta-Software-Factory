@@ -1,0 +1,20 @@
+id: shape-cli
+version: 0.1.0
+title: Command-line tool
+category: shape
+icon: "⌨️"
+summary: Standards for command-line tools - predictable commands and flags, stdout for data and stderr for diagnostics, exit codes, scriptable output, configuration precedence, cross-platform behaviour, and tests that run the real binary.
+description: |
+  - Rules: `rules/cli.md`: command and flag design, help text, output streams and machine-readable
+    output, exit codes, errors, interactivity and TTY detection, configuration and environment,
+    signals, cross-platform paths and encodings, and testing by invoking the CLI.
+  - Adds a ground rule to every process: changes to commands, flags, output formats or exit codes
+    are listed in the report, since scripts depend on them.
+requires: [core]
+suggest_when:
+  shape: [cli]
+inserts:
+  - into: process:*
+    add_rule: "CLI: commands, flags, output formats and exit codes are a public interface that scripts depend on; list every change to them in the report and keep existing ones working unless the task says otherwise."
+    optional: true
+origin: new

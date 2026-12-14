@@ -1,0 +1,9 @@
+name: field-app
+title: Flutter app with a Kotlin backend
+situation: brownfield
+workspaces:
+  - {id: app, path: app, shape: mobile, stack: [flutter]}
+  - {id: backend, path: backend, shape: backend, stack: [java]}
+workflows: [spec-to-build, tdd]
+gates: [regression-floor, mobile-widget-tests]
+extras: [deliberation]

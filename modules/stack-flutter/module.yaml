@@ -1,0 +1,21 @@
+id: stack-flutter
+version: 0.1.0
+title: Flutter / Dart
+category: stack
+icon: "🐦"
+summary: Flutter and Dart standards (layout, state, null safety, async, widget/integration tests, analyzer and format) and an analyzer gate on every implement and fix step.
+description: |
+  - Rules: `rules/flutter.md`: project layout, widgets and state, null safety, async and
+    streams, errors, generated code, widget/unit/integration testing, tooling and pitfalls.
+  - Gate: `stack_flutter_lint.py` runs `flutter analyze --no-pub --no-fatal-infos` (or `dart analyze`
+    for pure Dart packages) in every surface with a `pubspec.yaml`. It fails only on findings in files
+    changed in the working tree, so pre-existing findings in a brownfield codebase do not block work.
+    Added as a check to the `implement` and `fix` steps of every process.
+requires: [core]
+suggest_when:
+  stack: [flutter]
+inserts:
+  - into: process:*
+    add_check: stack_flutter_lint.py
+    to_steps: [implement, fix]
+origin: Builder mobile test designer; new standards

@@ -1,0 +1,10 @@
+id: fix_issue
+name: Fix an issue
+description: The Issue SDLC Team takes one issue from report to a reviewed, tested, documented change with a
+  pull request description ready. Nothing is pushed unless you ask for it.
+icon: "🎫"
+team_id: sdlc_team
+process_id: issue_sdlc
+task: ""
+task_prompt: "Which issue? Number, URL, or describe it"
+workspace: ""

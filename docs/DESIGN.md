@@ -93,83 +93,52 @@ history); `kernel/UPSTREAM.md` records the Swarm Studio commit it was taken from
 | Coordination | `board.py`, `mail.py` (board + channels), `questions.py` (ask user), `continuity.py` |
 | Providers (multi-CLI) | `providers/*` incl. `team_files.py` (native subagent files per CLI), `rate_limit.py` |
 | Isolation | `worktree.py` |
-| Server | `server/app.py` (to be split into routers), `db.py`, `settings.py` |
+| Server | `server/app.py`, `db.py`, `settings.py` |
 | Studio | Runs, Run monitor (overview, communication, board, agents, events, cost, artifacts), Launch, Inbox, Teams, Processes, Settings, Chat; Assist panel |
 | CLI | `swarm` → renamed `factory` (alias `swarm` kept for prompts and briefs that use it) |
 
-### Moved out into optional modules
+### Kernel features switched on by modules
 
-| Module | From |
-|---|---|
-| `slack` | `slack.py`, notify-to-Slack |
-| `schedules` | `schedule.py`, scheduled recipes |
-| `standing-agents` | `agents_lib.py`, `agent_runner.py`, consult/delegate, journals |
-| `backlog` | `backlog.py`, Backlog page |
-| `connectors` | `connectors.py`, MCP connector config |
+Slack, schedules, standing agents, the backlog and connectors are woven through the runner
+(journals, consults, delivery, due-date lines), so extracting their code would mean rewriting
+the parts of the kernel that make them reliable. They stay in the kernel as **features** that a
+factory switches on through `factory.yaml` `features:`, which the modules `feature-standing-agents`,
+`feature-backlog`, `feature-schedules`, `feature-connectors`, `integration-slack` (and `core`: `chat`,
+`recipes`) list in `kernel_features`. A switched-off feature has no navigation entry, no
+scheduler tick, no Slack connection.
 
 Removed entirely: the non-software example content (trip planning, business office,
-opportunities, morning briefing, design studio).
+opportunities, morning briefing, design studio). The kernel ships no library of its own; the
+software team, the processes and the builder pipeline moved into modules (`core`,
+`workflow-tdd`, `workflow-implement-first`, `workflow-spec-to-build`). The kernel's tests use a
+fixture library.
 
 ### Added: plugin seams
 
-Swarm Studio is a fixed app today: `App.tsx` holds a static route list and `server/app.py` holds
-73 endpoints in one file. The kernel needs places where modules plug in:
+Implemented in `kernel/engine/swarm/factory.py` (factory.yaml, features, workspaces, standards),
+`kernel/engine/swarm/modules.py` (module loader and `ModuleContext`) and
+`kernel/studio/src/modules/` (studio registry):
 
 | Seam | Mechanism |
 |---|---|
-| API | A module's `engine/__init__.py` exposes `register(ctx)`; it adds FastAPI routers under `/api/m/<module>/`. `app.py` is split into kernel routers first. |
-| CLI | `register(ctx)` may add `factory <subcommand>`s (agentic access parity). |
-| Pipeline | Modules contribute step types and gate scripts. |
-| Events | Modules subscribe to run events (e.g. tool-summary module listens to tool calls). |
-| UI | A module's `ui/index.ts` exports `{routes, nav, slots}`. Slots: `run.tabs`, `run.overview.panels`, `settings.sections`, `home.widgets`, `launch.fields`. The generator writes `studio/src/modules.generated.ts` and builds the studio. |
-| Settings | Each module declares its settings schema; the Settings page renders it and the API sets it (parity). |
+| API | A module's `engine/__init__.py` exposes `register(ctx)`; `ctx.add_router` mounts under `/api/m/<module>/`. |
+| CLI | `ctx.add_command` adds `factory <subcommand>` (also `swarm <subcommand>` inside agent sessions): agentic access parity. |
+| Events | `ctx.on_event` sees every engine event, from server-run, CLI-run and ingested runs. |
+| Prompts | `ctx.add_prompt_section`; plus every session is pointed at the factory's `rules/` and `knowledge/`. |
+| Process checks | A prose process step's `check:` lists gate scripts run after it (failure retries the step's owner). |
+| Settings | `ctx.set_settings` declares a schema; the Settings page renders it, `/api/modules/<id>/settings` sets it. |
+| UI | `ui/index.tsx` default-exports a `StudioModule`: `routes`, `nav`, `runTabs`, `runPanels`, `settingsSections`, `homeWidgets`, `shell`. The generator writes `studio/src/modules.generated.ts` and builds the studio. |
 
 ## 5. Modules
 
-### Layout
-
-```
-modules/<id>/
-  module.yaml
-  agents/            role briefs (markdown, CLI-neutral)
-  skills/<name>/     SKILL.md skills for interactive use
-  rules/             standards and ground rules (markdown)
-  teams/ processes/  kernel YAML (team.yaml, process.yaml)
-  harnesses/<id>/    gated pipelines (harness.yaml + gates/*.py)
-  engine/            optional Python: register(ctx)
-  ui/                optional TypeScript: routes, nav, slots
-  templates/         files rendered with the profile's answers (Jinja2)
-  tests/             the module's own tests
-```
-
-### `module.yaml`
-
-```yaml
-id: gate-regression-floor
-version: 1.2.0
-title: Regression floor
-summary: After every implementation step, re-runs the suites and fails on any test that was
-  green in the baseline and is red now.
-category: quality-gate          # shape | stack | situation | workflow | quality-gate | integration | ux
-requires: [baseline]            # other modules
-conflicts: []
-applies_when: "profile.has_tests"   # shown as a suggestion when true
-provides:
-  gates: [harnesses/_shared/gates/test_floor.py]
-  inserts:                      # extend processes/pipelines provided by other modules
-    - into: workflow:*          # any workflow module's pipeline
-      after: implement_task
-      step: {type: gate, run: test_floor.py, on_fail: retry_previous, max_retries: 2}
-questions:
-  - id: max_retries
-    label: How many times may an implementer retry after a regression?
-    kind: int
-    default: 2
-```
-
-The generator resolves `requires`/`conflicts` and applies `inserts` in a stable order. A
-dependency cycle, a conflict, or an insert that matches no step is a generation error, never a
-silent skip.
+The full contract (folders, `module.yaml`, inserts, questions and templates, engine and UI
+code, the step-id convention) is [MODULES.md](MODULES.md). In short: a module folder holds
+library content (`teams/ processes/ harnesses/ recipes/ agents/`), `rules/`, `skills/`, `gates/`,
+`knowledge/` seeds, Jinja2 `templates/`, and optional `engine/` and `ui/` code; `module.yaml`
+declares category, `requires`/`conflicts`, `suggest_when`, `kernel_features`, `inserts`,
+`questions` and `python_dependencies`. Resolution follows `requires` transitively; a conflict,
+a cycle, a clash of two modules providing the same file, or a targeted insert that lands nowhere
+is a generation error, never a silent skip.
 
 ### Categories (the axes of the metafactory wizard)
 
@@ -222,18 +191,21 @@ answers:                         # module questions, keyed by module id
 
 ### Layout
 
+A factory is laid out like the kernel, so the engine finds everything relative to itself:
+
 ```
 <project>/.factory/
-  factory.yaml        identity, profile (resolved), settings
-  factory.lock        kernel version, module ids + versions, hash of every generated file
-  changelog.jsonl     append-only: generation, configure, every specialisation
-  engine/             kernel + module Python (uv project; `factory` CLI)
-  studio/             UI source + prebuilt dist/
-  library/            teams/ processes/ harnesses/ recipes/ (resolved from modules)
-  skills/ rules/      CLI-neutral content, rendered per CLI on demand
-  knowledge/          project.md, explore maps, build_status.json (written by Configure)
+  factory.yaml        identity, workspaces, modules, features, settings, answers, metafactory link
+  factory.lock        kernel version+hash, module versions+hashes, every file's sha256 and origin
+  changelog.jsonl     append-only: upgrades, harvests
+  .git/               the factory's OWN repository: branch upstream = as generated, main = as used
+  engine/             kernel Python (uv project; `factory` CLI) and its tests
+  studio/             UI source (+ module UIs under src/modules/) and prebuilt dist/
+  teams/ processes/ harnesses/ recipes/ agents/   the library, assembled from modules
+  modules/<id>/       module.yaml and engine code of each module
+  rules/ skills/ gates/   standards, interactive skills, gate scripts
+  knowledge/          project.md, conventions.md, build_status.json, baseline.json (Configure)
   runs/               runtime state, SQLite (never versioned)
-  .env                credentials (never versioned)
 ```
 
 ### Lifecycle
@@ -249,21 +221,31 @@ answers:                         # module questions, keyed by module id
 4. **Work**: give it specs and issues from its GUI, or use its skills interactively in your CLI.
 5. **Specialize**: change the factory for this project (by hand, or via Assist: "add a step that
    regenerates the OpenAPI client after backend changes"). Every change is a changelog entry.
-6. **Upgrade**: `factory upgrade` (or the metafactory's Factories page) brings newer kernel and
-   module versions in with a 3-way merge between the version it was generated from (`factory.lock`),
-   the new version, and the factory's local changes. Conflicts go to you in the Inbox.
-7. **Harvest**: `factory harvest` (or the metafactory) diffs the factory against what it was
-   generated from, classifies each local change (project-specific / module improvement / kernel
-   improvement), and proposes the general ones as changes to the catalog, behind the catalog's
-   gates. The retro module feeds this with evidence from past runs.
+6. **Upgrade**: `factory upgrade` (or the metafactory's Factories page) regenerates the factory's
+   profile from the current kernel and catalog onto its `upstream` branch and merges that into
+   `main`: git's three-way merge keeps local changes and brings in new ones. Real conflicts are
+   reported and the merge undone; re-run preferring `local` or `upstream`, or merge by hand.
+   The studio is rebuilt and the engine environment synced when they changed.
+7. **Harvest**: `factory harvest` (or the metafactory) lists `upstream..main`, traces each file
+   through `factory.lock` to its origin (kernel file, module file, template, generated, new),
+   and classifies it. Project knowledge never leaves the factory. Chosen kernel/module changes are
+   applied to the catalog on a new branch in a separate worktree (three-way merged against the
+   catalog's current file, module versions bumped), for review and tests before merging. The
+   `harvest_review` process of the metafactory team does the judgement part; the retro module
+   supplies evidence from past runs.
 
 ### Running it
 
 ```bash
 cd <project>/.factory
 uv run factory serve          # GUI on http://127.0.0.1:<port>
-uv run factory run spec-to-build --input docs_path=../specs/feature.md
-uv run factory interactive claude   # render skills/agents for interactive use (§9)
+uv run factory run configure        # once: learn the project
+uv run factory run spec_to_build --input docs_path=../specs/feature.md
+uv run factory run --team software --process tdd --input task="…"
+uv run factory interactive claude   # render roles/skills/standards for plain CLI sessions (§9)
+uv run factory gate regression_floor   # any gate, by hand
+uv run factory doctor [--fix] [--install-hook]
+uv run factory upgrade | harvest
 ```
 
 Requirements on the machine: Python 3.12+ with uv, and at least one coding-agent CLI. Node is
@@ -296,16 +278,18 @@ per team or per role in Settings.
 
 Interactive use renders the factory's CLI-neutral content into each CLI's native places:
 
+`factory interactive <claude|codex|copilot|pi|all>` (kernel `swarm/interactive.py`) writes, in
+every workspace, only `factory-*`-prefixed or local-only files, all excluded through
+`info/exclude`; `--clean` removes them (a manifest records what was written):
+
 | Content | Claude Code | Codex CLI | Copilot CLI | Pi |
 |---|---|---|---|---|
-| Roles | `.claude/agents/*.md` | `.codex/agents/*.toml` | `.github/agents/*.agent.md` | `.pi/agents/*.md` |
-| Skills | `.claude/skills/` | skills dir | skills dir | via bridge |
-| Rules / project knowledge | `CLAUDE.local.md` | `AGENTS.md`* | instructions* | `AGENTS.md`* |
+| Roles (not the lead: you are the lead) | `.claude/agents/factory-*.md` | `.codex/agents/factory-*.toml` | `.github/agents/factory-*.agent.md` | `.pi/prompts/factory-*.md` (as `/factory-…`) |
+| Skills | `.claude/skills/factory-*/` | `.agents/skills/factory-*/` | `.agents/skills/factory-*/` | `.agents/skills/factory-*/` |
+| Standards + knowledge pointers | `CLAUDE.local.md` | `AGENTS.override.md` (carries the project's own `AGENTS.md` first, since Codex reads the override instead) | `.github/instructions/factory.instructions.md` | `AGENTS.md` only when the project has none; otherwise the skills carry it |
 
-\* Where a CLI has no local-only instructions file, the rendered file is excluded via
-`info/exclude`, and only when the project does not already track one. Otherwise the factory
-injects its instructions per session instead. The exact paths per CLI are verified against each
-CLI's current docs during M2.
+Files a project already owns (`CLAUDE.local.md`, `AGENTS.override.md` without the factory's
+marker, a tracked `AGENTS.md`) are never overwritten.
 
 ## 10. Validation: the metafactory's own gates
 
@@ -313,13 +297,16 @@ Generation fails rather than producing a factory that does not work:
 
 1. Profile schema valid; every module question answered or defaulted.
 2. Module resolution: no cycles, no conflicts, every `insert` lands.
-3. Every team, process and harness passes `factory check`.
+3. Every team, process, harness and recipe validates in the factory's own engine; gates compile.
 4. Per-CLI render dry-run succeeds for every allowed coding agent.
 5. Studio builds with the chosen UI modules (`tsc` + `vite build`).
 6. **Boot smoke**: the generated factory starts, `/api/system` answers, and every module's
    routes respond.
-7. Optional **fixture run**: a short pipeline against a small sample repo for the chosen stack.
-8. Privacy self-test: generating into a scratch git repo leaves `git status` clean.
+7. Privacy self-test: a factory and every interactive file placed in a scratch git repository
+   leave `git status` clean.
+
+Implemented in `metafactory/msf/validate.py`; `msf validate <factory>` re-runs them. End-to-end runs
+with a real coding agent on sample projects are the job of the test projects (build order step 8).
 
 ## 11. The metafactory app
 
@@ -327,14 +314,16 @@ Pages, all on the kernel studio:
 
 | Page | Purpose |
 |---|---|
-| **New factory** | Wizard: describe the project (or point at a repo to analyse) → suggested modules per category → answer questions → preview of the file tree and pipeline graph → Generate. |
-| **Catalog** | All modules with versions, dependencies, what they add; edit a module with Assist. |
-| **Factories** | Every generated factory: where it lives, its versions, its changelog, drift against the catalog, and *harvest* / *upgrade* actions. |
-| **Kernel** | Kernel version, changelog, tests. |
+| **New factory** | Wizard: project folder (Detect reads its manifests) and workspaces → modules by category (required ones locked, suggested ones pre-ticked, conflicts shown live) → module questions → coding agents → review the profile YAML → Generate (live log and gate results). Profiles can be saved. |
+| **Catalog** | Every module with version, category, folders; a module's files, editable in place. |
+| **Factories** | Every generated factory: versions, drift against the catalog, Validate, Upgrade, Harvest (per-file diff, origin, target; apply chosen files to a catalog branch), Retire. |
+| **Kernel** | Kernel version, content hash, upstream record. |
 
-Its agent team (the videos' Metafactory agent): a lead you talk to, and a **module engineer**
-that writes and changes modules and the kernel, behind the same gates as any factory: tests
-pass, every catalog module still resolves, fixture generations still boot.
+The metafactory is itself generated: `msf self` builds it from `metafactory/profile.yaml`
+(kind `metafactory`: the `metafactory` module + core + UX modules) into `.metafactory/`. Its
+agent team (`metafactory_team`): the **Metafactory lead** you talk to, a **module engineer**, a
+**kernel engineer** and a **factory owner**, with processes *New module*, *Harvest a factory* and
+*Upgrade factories*. Everything the pages do is also `factory msf …` for agents.
 
 ## 12. Where the first modules come from
 

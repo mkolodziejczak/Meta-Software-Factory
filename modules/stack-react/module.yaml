@@ -1,0 +1,17 @@
+id: stack-react
+version: 0.1.0
+title: React
+category: stack
+icon: "⚛️"
+summary: React standards - components, state and effects, data fetching, accessibility, and behavioural tests with Testing Library and a browser runner.
+description: |
+  - Rules: `rules/react.md`: component design, state placement, effects and their pitfalls, data
+    fetching and caching, forms, performance, accessibility, styling consistency, and behavioural
+    tests that drive components the way a user does.
+  - No gate of its own: type and lint checks come from `stack-typescript` (`tsc --noEmit`) and
+    `stack-javascript` (ESLint, including the react-hooks rules when the project configures them).
+    Works with JavaScript or TypeScript projects.
+requires: [core]
+suggest_when:
+  stack: [react]
+origin: AIFramework standards-frontend, extended

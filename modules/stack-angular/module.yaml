@@ -1,0 +1,17 @@
+id: stack-angular
+version: 0.1.0
+title: Angular
+category: stack
+icon: "🅰️"
+summary: Angular standards - standalone components, signals and RxJS, dependency injection, typed forms, change detection, and behavioural tests with TestBed/Testing Library.
+description: |
+  - Rules: `rules/angular.md`: project layout, standalone components, signals vs observables,
+    subscriptions and their cleanup, services and DI, HTTP and interceptors, typed reactive forms,
+    routing and guards, performance, accessibility, testing.
+  - No gate of its own: the `stack-typescript` gate type-checks the workspace (`tsc --noEmit`);
+    `ng build` (strict templates) and `ng lint` are the framework's own checks, run through the
+    build floor or the reviewer.
+requires: [core]
+suggest_when:
+  stack: [angular]
+origin: new, with AIFramework standards-frontend

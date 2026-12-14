@@ -1,0 +1,21 @@
+id: stack-go
+version: 0.1.0
+title: Go
+category: stack
+icon: "🐹"
+summary: Go standards (idioms, layout, error handling, table-driven behavioural tests, gofmt/go vet/golangci-lint) and a go vet gate on every implement and fix step.
+description: |
+  - Rules: `rules/go.md`: module and package layout, naming, errors and context, concurrency,
+    HTTP services, testing with the standard library (table-driven, `httptest`, race detector),
+    tooling and common pitfalls.
+  - Gate: `stack_go_lint.py` runs `go vet ./...` in every surface with a `go.mod`. It fails only on
+    findings in files changed in the working tree, so pre-existing findings in a brownfield codebase
+    do not block work. Added as a check to the `implement` and `fix` steps of every process.
+requires: [core]
+suggest_when:
+  stack: [go]
+inserts:
+  - into: process:*
+    add_check: stack_go_lint.py
+    to_steps: [implement, fix]
+origin: AIFramework standards-golang, extended

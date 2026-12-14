@@ -1,0 +1,21 @@
+id: shape-frontend
+version: 0.1.0
+title: Web frontend
+category: shape
+icon: "🖥️"
+summary: Standards for web user interfaces - components and state, data fetching, accessibility, responsive layout, performance, security, and tests that drive the UI the way a user does.
+description: |
+  - Rules: `rules/frontend.md`: component design, state ownership, data fetching and every UI
+    state (loading/empty/error), forms, accessibility (WCAG AA), responsive layout, styling
+    discipline, performance budgets, browser security, and testing (component tests by role and
+    label, end-to-end tests against the running app).
+  - Adds a ground rule to every process: user-visible changes are checked in a real browser and
+    stay keyboard- and screen-reader-accessible.
+requires: [core]
+suggest_when:
+  shape: [frontend]
+inserts:
+  - into: process:*
+    add_rule: "Frontend: a user-visible change is not done until it has been exercised in a real browser (or a browser test) including its loading, empty and error states, and it stays usable by keyboard with visible focus and labelled controls."
+    optional: true
+origin: AIFramework standards-frontend, extended

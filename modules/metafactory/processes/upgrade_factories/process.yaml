@@ -1,0 +1,22 @@
+id: upgrade_factories
+name: Upgrade factories
+description: Bring every generated factory (or the ones named) to the current kernel and catalog, keeping their local changes.
+icon: "⬆️"
+tags: [metafactory]
+default_team: metafactory_team
+steps:
+  - id: setup
+    title: Find what is behind
+    instructions: Run `swarm msf list --json`. For each factory that still exists, check drift (`swarm msf upgrade <path> --dry-run --json`). Only the factories named in the task, if it names any.
+    done_when: A list of factories that are behind, and by what (kernel, which modules).
+    assign: factory owner
+  - id: implement
+    title: Upgrade
+    instructions: For each, `swarm msf upgrade <path> --json`. On conflicts, read both sides per file and decide whether the factory's local version or the catalog's should win; re-run with that preference only when one side clearly should win for every conflicting file; otherwise ask the person. Then `swarm msf validate <path>`.
+    done_when: Every factory is upgraded and validates, or its remaining problem is written down.
+    assign: factory owner
+  - id: report
+    title: Report
+    instructions: Per factory - from which versions to which, conflicts and how they were settled, validation result, anything the person must do.
+    done_when: The report is written.
+memory: conversation

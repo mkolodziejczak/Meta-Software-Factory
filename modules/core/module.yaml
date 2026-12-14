@@ -13,4 +13,8 @@ description: |
   - Rules: development practices every agent follows.
   - Recipe: Quick fix (solo lead).
 kernel_features: [chat, recipes]
+inserts:
+  - into: process:*
+    add_check: privacy_check.py
+    to_steps: [report]
 origin: Swarm Studio software team and Builder gates; AIFramework development practices

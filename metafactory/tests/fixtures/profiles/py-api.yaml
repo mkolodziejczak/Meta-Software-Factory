@@ -1,0 +1,8 @@
+name: py-api
+title: Python API (brownfield, single repo)
+situation: brownfield
+workspaces: [{id: api, path: ., shape: backend, stack: [python]}]
+workflows: [tdd, issue-sdlc]
+gates: [build-floor, baseline, regression-floor, cold-smoke, security-scan]
+integrations: [github, ci]
+ux: [tool-summaries]

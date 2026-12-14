@@ -1,0 +1,154 @@
+id: deliberation
+name: Deliberation council
+version: 1
+description: >-
+  A decision council for architecture, technology and go/no-go software decisions. A gate picks the
+  council → every member writes an independent lens memo in parallel (read-only research of the
+  codebase) → quorum gate → the orchestrator synthesises ranked options → the Contrarian speaks LAST
+  against the synthesis → the decision memo for the person who decides → a gate checks its sections.
+icon: "⚖️"
+color: "#6d28d9"
+tags: [decision, architecture, council]
+notes: |
+  Ideas from a deliberation-council workflow: independent memos before any synthesis (no anchoring),
+  the Contrarian strictly after the synthesis so it critiques a real consensus, a Moonshot member as
+  the structured optimist balancing it, and a memo that never silently picks a winner in a deadlock.
+  Members are lens files under lenses/ (file stem = member id); the select gate turns them into the
+  foreach work list. The workspace is read-only for every agent; all output lives in the run folder.
+
+inputs:
+  - name: question
+    kind: text
+    label: Decision question
+    help: >-
+      The decision to make and its context: the options on the table (if known), constraints,
+      deadlines, what is at stake, and what "good" looks like.
+    required: true
+  - name: docs
+    kind: path_list
+    label: Supporting documents (optional)
+    help: ADRs, design notes, benchmarks, RFCs, vendor comparisons - files or folders.
+    required: false
+  - name: members
+    kind: string
+    label: Council members (optional)
+    help: >-
+      Comma-separated subset of: technical, operability, security, user_impact, delivery,
+      maintainability, moonshot. Empty = the full council. The Contrarian always speaks last.
+    required: false
+    default: ""
+
+defaults:
+  timeout_s: 2700
+  allowed_tools: [Read, Write, Bash, Glob, Grep, WebFetch]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  council_member:
+    id: council_member
+    brief: agents/council_member.md
+    label: Council member
+    description: Speaks through ONE lens (given by the work item) and writes an independent memo - stance, confidence, reasoning, evidence, risks, recommendation.
+    color: "#7c3aed"
+    icon: "🎙️"
+  council_orchestrator:
+    id: council_orchestrator
+    brief: agents/council_orchestrator.md
+    label: Orchestrator
+    description: Holds no position; reconciles every member memo into ranked options, stances, trade-offs and a provisional recommendation.
+    color: "#4338ca"
+    icon: "🧩"
+  council_contrarian:
+    id: council_contrarian
+    brief: agents/council_contrarian.md
+    label: Contrarian
+    description: Speaks LAST - the strongest counter-case to the synthesis and the consensus blind spots.
+    color: "#be123c"
+    icon: "🗡️"
+  council_memo_writer:
+    id: council_memo_writer
+    brief: agents/council_memo_writer.md
+    label: Decision memo
+    description: Writes the decision memo for the person who decides - recommendations, stances, dissent, trade-offs, next actions, open questions.
+    color: "#334155"
+    icon: "📜"
+
+artifacts:
+  council_roster:      {id: council_roster,      kind: json,     path: council/members.json,          description: "The council: {items: [{id, title, lens}]} - the Contrarian is not in it, it speaks last"}
+  council_member_memo: {id: council_member_memo, kind: markdown, path: "council/members/{item}.md",  summary: true, description: One member's independent memo through its lens}
+  council_quorum:      {id: council_quorum,      kind: json,     path: council/quorum.json,           description: "Which memos are well formed: {members: [{id, stance, confidence, ok}], missing: []}"}
+  council_synthesis:   {id: council_synthesis,   kind: markdown, path: council/synthesis.md,          summary: true, description: The orchestrator's synthesis of every member memo (before the Contrarian)}
+  council_contrarian:  {id: council_contrarian,  kind: markdown, path: council/contrarian.md,         summary: true, description: The Contrarian's critique of the synthesis}
+  decision_memo:       {id: decision_memo,       kind: markdown, path: decision_memo.md,              description: The decision memo for the person who decides}
+
+phases:
+  - id: council_select
+    type: gate
+    label: Select the council
+    run: gates/council_select.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [council_roster]
+
+  - id: council_speak
+    type: foreach
+    label: Members speak (independent, parallel)
+    over: "artifacts.council_roster"
+    item_id: id
+    concurrency: 4
+    isolation: none
+    shared_workspace_ok: true     # members only read the workspace and write their own memo
+    continue_on_error: true
+    body:
+      - id: council_member_memo_phase
+        type: agent
+        agent: council_member
+        label: Member memo
+        produces: [council_member_memo]
+        context:
+          docs: true
+          prior_summaries: false   # independence: no member sees another's memo
+          artifacts: [council_roster]
+          item: true
+
+  - id: council_quorum_gate
+    type: gate
+    label: Quorum and memo shape
+    run: gates/council_quorum.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [council_quorum]
+
+  - id: council_synthesis_phase
+    type: agent
+    agent: council_orchestrator
+    label: Synthesis
+    produces: [council_synthesis]
+    context: {docs: true, prior_summaries: true, artifacts: [council_roster, council_quorum]}
+
+  - id: council_contrarian_phase
+    type: agent
+    agent: council_contrarian
+    label: Contrarian (speaks last)
+    produces: [council_contrarian]
+    context: {docs: true, prior_summaries: true, artifacts: [council_synthesis, council_quorum]}
+
+  - id: council_memo_phase
+    type: agent
+    agent: council_memo_writer
+    label: Decision memo
+    produces: [decision_memo]
+    context: {docs: true, prior_summaries: true, artifacts: [council_roster, council_quorum, council_synthesis, council_contrarian]}
+
+  - id: council_memo_check
+    type: gate
+    label: Decision memo sections
+    run: gates/council_memo_check.py
+    interpreter: [python]
+    on_fail: retry_previous
+    max_retries: 1

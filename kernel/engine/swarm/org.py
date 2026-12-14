@@ -365,7 +365,9 @@ class ProcessLibrary(_YamlLib):
 def default_roots() -> tuple[Path, Path]:
     import os
 
-    base = Path(__file__).resolve().parents[2]
+    from swarm import factory  # noqa: PLC0415
+
+    base = factory.root()
     return Path(os.getenv("SWARM_TEAMS", base / "teams")), Path(os.getenv("SWARM_PROCESSES", base / "processes"))
 
 

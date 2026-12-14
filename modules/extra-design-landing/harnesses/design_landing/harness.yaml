@@ -1,0 +1,193 @@
+id: design_landing
+name: Design landing page variants
+version: 1
+description: >-
+  A brand deck or brief in, three on-brand landing-page variants out. Brand extraction → token
+  check → layout → three variants in parallel → deterministic brand + accessibility validator →
+  remediation loop (fix ↔ re-validate, up to 3 rounds) → the critic's comparison and recommendation.
+icon: "🎨"
+color: "#db2777"
+tags: [design, frontend, landing]
+notes: |
+  Ideas from a deck-to-landing-page design workflow: brand tokens as the single source of truth,
+  CSS custom properties so compliance can be checked deterministically, three semantically
+  different variants, a validator that is a script rather than an opinion, and a critic that
+  compares rather than generates. Variants are static HTML/CSS in the run folder
+  (variants/<id>/index.html + style.css) so they can be validated and previewed anywhere; the
+  workspace is only read (to follow an existing frontend's conventions when asked).
+
+inputs:
+  - name: deck
+    kind: path
+    label: Deck or brief
+    help: A PDF, image, markdown/text file, or a folder of them - the source of the brand and the content.
+    required: true
+  - name: notes
+    kind: text
+    label: Notes (optional)
+    help: >-
+      Audience, goal of the page, must-have sections, calls to action, copy constraints, and whether
+      the variants should follow the workspace's frontend stack.
+    required: false
+  - name: directions
+    kind: text
+    label: Design directions (optional)
+    help: >-
+      One direction per line, up to 3, e.g. "minimal: generous whitespace, one accent colour".
+      Empty = minimal, bold, editorial.
+    required: false
+
+defaults:
+  timeout_s: 3600
+  allowed_tools: [Read, Write, Edit, Bash, Glob, Grep]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  design_brand_extractor:
+    id: design_brand_extractor
+    brief: agents/design_brand_extractor.md
+    label: Brand extractor
+    description: Reads the deck's pages and images and writes the brand tokens - colours, typography, spacing, radius, voice - marking every assumption.
+    color: "#9d174d"
+    icon: "🧪"
+  design_layout_agent:
+    id: design_layout_agent
+    brief: agents/design_layout_agent.md
+    label: Layout
+    description: Decides the page's sections and writes their copy in the brand's voice.
+    color: "#7c3aed"
+    icon: "📐"
+  design_variant_generator:
+    id: design_variant_generator
+    brief: agents/design_variant_generator.md
+    label: Variant generator
+    description: Builds ONE landing-page variant (static HTML/CSS) in its own folder, following its design direction and the brand tokens.
+    color: "#db2777"
+    icon: "🖌️"
+  design_remediator:
+    id: design_remediator
+    brief: agents/design_remediator.md
+    label: Remediator
+    description: Fixes exactly the violations the validator reported, without redesigning the variants.
+    color: "#c2410c"
+    icon: "🩹"
+  design_critic:
+    id: design_critic
+    brief: agents/design_critic.md
+    label: Design critic
+    description: Compares the variants against the brand and the brief, and recommends one.
+    color: "#334155"
+    icon: "🧐"
+
+artifacts:
+  design_brand_tokens:  {id: design_brand_tokens,  kind: json,     path: brand/brand_tokens.json,  description: "Brand tokens: {brand, colors, text_pairs, typography, spacing, radius, motion, extraction_notes} - the validator's source of truth"}
+  design_brand_notes:   {id: design_brand_notes,   kind: markdown, path: brand/brand_notes.md,     summary: true, description: How the tokens were derived, confidence, every assumption}
+  design_sections:      {id: design_sections,      kind: json,     path: layout/sections.json,     description: "Page structure and copy: {page_title, meta_description, lang, sections: [...]}"}
+  design_layout_notes:  {id: design_layout_notes,  kind: markdown, path: layout/layout_notes.md,   summary: true, description: Sections chosen and omitted, and why}
+  design_variant_list:  {id: design_variant_list,  kind: json,     path: variants/variants.json,   description: "The variants to build: {items: [{id, title, direction}]}"}
+  design_variant_page:  {id: design_variant_page,  kind: text,     path: "variants/{item}/index.html", description: The variant's page (style.css beside it)}
+  design_variant_notes: {id: design_variant_notes, kind: markdown, path: "variants/{item}/notes.md", summary: true, description: The generator's account of its variant}
+  design_validation:    {id: design_validation,    kind: json,     path: validation/validation.json, description: "Validator result: {round, total_violations, variants: [{id, violations: [{rule, severity, where, message}], warnings}]}"}
+  design_validation_report: {id: design_validation_report, kind: markdown, path: validation/validation_report.md, summary: true, description: The validator's report, human-readable}
+  design_fix_notes:     {id: design_fix_notes,     kind: markdown, path: "remediation/round-{round}/fix_notes.md", summary: true, required: false, description: What the remediator changed this round}
+  design_report:        {id: design_report,        kind: markdown, path: design_report.md,          description: The critic's comparison and recommendation}
+
+phases:
+  - id: design_brand
+    type: agent
+    agent: design_brand_extractor
+    label: Brand extraction
+    produces: [design_brand_tokens, design_brand_notes]
+    context: {docs: false, prior_summaries: false}
+
+  - id: design_tokens_check
+    type: gate
+    label: Brand tokens usable
+    run: gates/design_validate.py
+    args: ["--tokens-only"]
+    interpreter: [python]
+    on_fail: retry_previous
+    max_retries: 2
+
+  - id: design_layout
+    type: agent
+    agent: design_layout_agent
+    label: Layout
+    produces: [design_sections, design_layout_notes]
+    context: {docs: false, prior_summaries: true, artifacts: [design_brand_tokens]}
+
+  - id: design_pick_variants
+    type: gate
+    label: Variant directions
+    run: gates/design_variants.py
+    interpreter: [python]
+    on_fail: halt
+    produces: [design_variant_list]
+
+  - id: design_generate
+    type: foreach
+    label: Generate variants (parallel)
+    over: "artifacts.design_variant_list"
+    item_id: id
+    concurrency: 3
+    isolation: none
+    shared_workspace_ok: true     # each variant writes only its own folder in the run
+    continue_on_error: true
+    body:
+      - id: design_generate_variant
+        type: agent
+        agent: design_variant_generator
+        label: Variant
+        produces: [design_variant_page, design_variant_notes]
+        context:
+          docs: false
+          prior_summaries: false
+          artifacts: [design_brand_tokens, design_sections, design_brand_notes]
+          item: true
+
+  - id: design_validate_initial
+    type: gate
+    label: Validate variants
+    run: gates/design_validate.py
+    interpreter: [python]
+    on_fail: continue             # the remediation loop acts on the report
+    produces: [design_validation, design_validation_report]
+
+  - id: design_remediation
+    type: until
+    label: Remediate ↔ validate
+    until: "vars.design_violations == 0"
+    max_rounds: 3
+    stop_on_no_progress: false    # fixes land in the run folder, not the workspace's git tree
+    body:
+      - id: design_remediate
+        type: agent
+        agent: design_remediator
+        label: Remediate
+        when: "vars.design_violations > 0"
+        produces: [design_fix_notes]
+        context:
+          docs: false
+          prior_summaries: false
+          artifacts: [design_validation, design_validation_report, design_brand_tokens, design_variant_list]
+          extra: |
+            Round {round}. Fix every violation in the validation report for every variant, then stop.
+      - id: design_revalidate
+        type: gate
+        label: Re-validate
+        run: gates/design_validate.py
+        interpreter: [python]
+        on_fail: continue
+        produces: [design_validation, design_validation_report]
+
+  - id: design_critique
+    type: agent
+    agent: design_critic
+    label: Critique and recommend
+    produces: [design_report]
+    context: {docs: false, prior_summaries: true, artifacts: [design_brand_tokens, design_sections, design_variant_list, design_validation]}

@@ -1,0 +1,33 @@
+id: situation-greenfield
+version: 0.1.0
+title: Greenfield
+category: situation
+icon: "🌱"
+summary: Starting from an empty workspace - a Scaffold pipeline decides the stack, initialises the repositories and stands up a compiling, tested walking skeleton; Configure runs it automatically when it finds nothing to configure.
+description: |
+  - Pipeline **Scaffold** (`harnesses/scaffold`): a scaffold agent reads the profile's workspaces,
+    the seeded `knowledge/decisions.md` and the spec (optional input), decides the stack where it
+    is open, initialises a git repository per workspace, scaffolds a compiling skeleton with the
+    test substrate wired and one real test per mechanism, and writes `project.md`,
+    `conventions.md`, `build_status.json` and `decisions.md`. Then the build floor proves every
+    surface builds, the decisions are recorded, and the knowledge is installed.
+  - Configure: a `scaffold` phase is inserted before `discover`; it runs the Scaffold pipeline as a
+    child run when the `detect` gate finds an empty workspace.
+  - Rules: `rules/greenfield.md`: decisions written down, walking skeleton first, CI and test
+    substrate from day one, conventions established deliberately.
+  - Seed: `knowledge/decisions.md`, pre-filled with the workspaces and stacks from the profile.
+requires: [core]
+suggest_when:
+  situation: [greenfield]
+inserts:
+  - into: harness:configure
+    before: discover
+    phase:
+      id: scaffold
+      type: subharness
+      label: Scaffold the empty workspace
+      harness: scaffold
+      when: "vars.greenfield"
+      inputs: {notes: "inputs.notes"}
+      continue_on_error: false
+origin: Builder scaffold agent and detect_greenfield gate, made generic

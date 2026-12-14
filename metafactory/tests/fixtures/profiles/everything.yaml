@@ -1,0 +1,14 @@
+name: everything
+title: Every module at once
+situation: brownfield
+workspaces:
+  - {id: api, path: api, shape: backend, stack: [python, go]}
+  - {id: web, path: web, shape: frontend, stack: [typescript, react]}
+  - {id: app, path: app, shape: mobile, stack: [flutter]}
+workflows: [tdd, implement-first, spec-to-build, issue-sdlc, retro, explore]
+gates: [build-floor, baseline, regression-floor, coverage-ledger, web-e2e, mobile-widget-tests, cold-smoke, security-scan]
+integrations: [github, ci, slack]
+ux: [tool-summaries, themes, hotkeys]
+features: [standing-agents, backlog, schedules, connectors]
+extras: [deliberation, design-landing]
+approvals: [plan, before-merge]

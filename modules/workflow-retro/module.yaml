@@ -1,0 +1,24 @@
+id: workflow-retro
+version: 0.1.0
+title: Retrospective
+category: workflow
+icon: "🔁"
+summary: A gated pipeline that reviews the factory's own past runs - KPIs, recurring gate failures, retries, questions to people, knowledge staleness - and files prioritised recommendations, each marked as project-specific or a factory improvement to harvest.
+description: |
+  - Pipeline **Retrospective**: KPIs over `runs/` (gate: runs by status and kind, success rate, cost,
+    duration, gate failures by gate, retries, questions and approvals, abandoned runs) → knowledge
+    health (gate: Configure age vs commits since, vanished build folders, codebase map freshness,
+    broken references, previous recommendations) → analyst (failure patterns, gate verdicts,
+    avoidable human interventions, waste) → writer (SUMMARY.md, FAILURES.md, RECOMMENDATIONS.md,
+    DOCS_HEALTH.md, recommendations.json) → validation and filing in `knowledge/retros/<date>/`.
+  - Each recommendation carries `scope: project | factory`; factory ones name the team, process,
+    pipeline, gate or rule to change and are candidates to harvest back into the metafactory.
+  - The KPI and knowledge-health gates also run by hand from the factory folder.
+requires: [core]
+conflicts: []
+kernel_features: []
+inserts: []
+questions: []
+python_dependencies: []
+coding_agents: []
+origin: AIFramework retro workflow (scan, analyze, synthesize agents; docs health script)

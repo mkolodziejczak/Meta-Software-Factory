@@ -1,0 +1,16 @@
+id: stack-java
+version: 0.1.0
+title: Java
+category: stack
+icon: "☕"
+summary: Modern Java standards (build layout with Maven/Gradle, records and immutability, null handling, exceptions, Spring conventions, JUnit 5 behavioural tests with Testcontainers, formatting and static analysis).
+description: |
+  - Rules: `rules/java.md`: project layout, language idioms (records, sealed types, Optional),
+    exceptions, concurrency, Spring Boot conventions, persistence, testing (JUnit 5, AssertJ,
+    MockMvc/WebTestClient, Testcontainers), tooling (Spotless, Checkstyle, Error Prone, SpotBugs) and pitfalls.
+  - No gate: Java's static checks run through the project's own build (`mvn verify`, `gradle check`),
+    which Configure records as the build command and the build floor already runs.
+requires: [core]
+suggest_when:
+  stack: [java]
+origin: new

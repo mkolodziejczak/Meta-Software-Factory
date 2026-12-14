@@ -1,0 +1,14 @@
+id: integration-ci
+version: 0.1.0
+title: Continuous integration
+category: integration
+icon: "🚦"
+summary: Agents keep CI green, reproduce CI checks locally with the commands Configure recorded, and never disable or weaken a check; a gate verifies those commands are still runnable.
+description: |
+  - Rule `rules/ci.md`: run locally what CI runs (from `knowledge/build_status.json`), fix the
+    cause of a red check, never skip, disable or loosen a check to get green.
+  - Gate `gates/ci_parity.py` (advisory): every command in `knowledge/build_status.json` still
+    starts with an executable that exists on PATH (or in the workspace). Attach it to a step with
+    `check: [ci_parity.py]`, or run it in a pipeline with `on_fail: continue`.
+requires: [core]
+origin: Builder gates; AIFramework development practices

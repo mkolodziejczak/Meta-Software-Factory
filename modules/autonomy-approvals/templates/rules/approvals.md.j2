@@ -1,0 +1,47 @@
+{%- set points = (profile.approvals if profile.approvals else (a.points or [])) -%}
+{%- set limit = a.spend_limit_usd if a.spend_limit_usd is not none else 20 -%}
+# Approvals: where the factory stops for the person
+
+This factory works on its own between these points and stops at each of them. Ask with
+`swarm ask user "<what you want approved, self-contained>" --kind approval` and wait for the
+answer. Only the lead (or a pipeline's agent for its own phase) asks; team members raise it with
+the lead.
+
+- **approve**: continue as proposed.
+- **revise**: rework as the note says, then ask again.
+- **reject**: stop that line of work, write what was done and why it stopped, and end the run.
+
+An approval covers what was shown. If the work changes materially afterwards, ask again.
+
+## Active approval points
+
+{% if not points -%}
+None. Ask only when a decision is genuinely the person's to make.
+{% endif -%}
+{% for p in points -%}
+{% if p == "plan" -%}
+- **plan**: after the plan is written and before any implementation starts. Summarise the goal,
+  the approach, the files and interfaces it changes, the decisions taken (with the alternatives),
+  the risks and what will not be done. In a process this is the `approve_plan` step; in a
+  pipeline, the agent that writes the plan asks before it finishes its phase.
+{% elif p == "before-merge" -%}
+- **before-merge**: nothing is merged, pushed to a shared branch, rebased onto one, or marked
+  ready for review without approval. Show the branch, the summary of changes, how they were
+  verified and what is still open. Local commits on a work branch need no approval.
+{% elif p == "before-deploy" -%}
+- **before-deploy**: nothing is deployed, released, published, or migrated on a shared
+  environment (staging, production, a shared database) without approval. Show what goes where,
+  how to roll back, and what was verified.
+{% elif p == "spend-over" -%}
+- **spend-over**: when one run has spent more than **${{ limit }}** (the limit can be changed in
+  Settings), the factory puts an alert in the Inbox. If you are told the run is over its limit,
+  finish the current step, write where you are, and ask whether to continue.
+{% else -%}
+- **{{ p }}**: stop and ask for approval at this point.
+{% endif -%}
+{% endfor %}
+## Always, whatever the points above
+
+Irreversible or outward-facing actions are never taken without an explicit instruction in the
+task or an approval: deleting data, force-pushing, closing other people's issues, sending
+messages to people outside the factory, spending money.

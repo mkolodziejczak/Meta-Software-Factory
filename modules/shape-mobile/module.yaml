@@ -1,0 +1,21 @@
+id: shape-mobile
+version: 0.1.0
+title: Mobile app
+category: shape
+icon: "📱"
+summary: Standards for iOS and Android apps - navigation and state, offline and flaky networks, lifecycle, permissions, secure storage, performance, release discipline, and widget/UI tests on the real screens.
+description: |
+  - Rules: `rules/mobile.md`: architecture and state, networking on unreliable connections,
+    offline data, app lifecycle, platform permissions, secure storage, accessibility, performance,
+    backward compatibility with installed versions, and testing (unit, widget/component, UI tests on
+    an emulator or simulator).
+  - Adds a ground rule to every process: mobile changes are verified on a running emulator or
+    simulator, and API changes stay compatible with app versions already installed.
+requires: [core]
+suggest_when:
+  shape: [mobile]
+inserts:
+  - into: process:*
+    add_rule: "Mobile: a screen change is verified by a widget/UI test and on a running emulator or simulator when one is available; backend changes the app depends on must stay compatible with app versions already installed on devices."
+    optional: true
+origin: new

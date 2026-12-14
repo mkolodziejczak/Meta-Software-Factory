@@ -1,0 +1,12 @@
+name: shop
+title: Go API + Next.js web (brownfield, two repositories)
+situation: brownfield
+workspaces:
+  - {id: api, path: shop-api, shape: backend, stack: [go]}
+  - {id: web, path: shop-web, shape: frontend, stack: [typescript, react, nextjs]}
+workflows: [tdd, issue-sdlc, retro]
+gates: [build-floor, baseline, regression-floor, coverage-ledger, web-e2e, cold-smoke]
+integrations: [github, slack]
+ux: [tool-summaries, themes]
+approvals: [plan, before-merge]
+features: [backlog, schedules]

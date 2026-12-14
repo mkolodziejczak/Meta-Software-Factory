@@ -1,0 +1,25 @@
+id: integration-github
+version: 0.1.0
+title: GitHub
+category: integration
+icon: "🐙"
+summary: Agents work with GitHub through the gh CLI (issues, pull requests, checks, reviews), read-only unless the task says otherwise; an Issues page lists open issues per workspace and starts a run to fix one; a gate reports CI status of the branch head.
+description: |
+  - **Skill** `factory-github`: how agents use the `gh` CLI for issues, pull requests, checks
+    and reviews. Reading is free; writing (comment, open a PR, label, push) only when the task
+    says so.
+  - **Rule** `rules/github.md`: branch naming, pull-request body structure, never push, merge or
+    close without an explicit instruction.
+  - **Gate** `gates/github_ci_status.py` (advisory): the latest GitHub Actions run on each
+    workspace repository's current branch; fails only when it concluded red. Passes, with the
+    reason, when `gh` is missing or not signed in.
+  - **API** (`/api/m/integration-github/…`): `GET /health`, `GET /issues?workspace=<id>&state=open`,
+    `GET /issues/{number}?workspace=<id>`.
+  - **CLI**: `factory issues [--workspace <id>] [--state open|closed|all] [--number N] [--json]`.
+  - **Studio**: an **Issues** page listing open issues per workspace, with *Fix this issue*,
+    which starts the issue SDLC process on the issue (needs the `workflow-issue-sdlc` module).
+
+  Needs the GitHub CLI (`gh`) installed and signed in (`gh auth login`) on the machine running
+  the factory, with access to the workspace repositories.
+requires: [core]
+origin: Swarm Studio GitHub integration; AIFramework SDLC

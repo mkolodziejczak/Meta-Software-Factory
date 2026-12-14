@@ -1,0 +1,7 @@
+name: web-greenfield
+title: React web app (greenfield)
+situation: greenfield
+workspaces: [{id: web, path: web, shape: frontend, stack: [typescript, react]}]
+workflows: [spec-to-build, implement-first]
+gates: [regression-floor, web-e2e]
+ux: [themes, hotkeys]

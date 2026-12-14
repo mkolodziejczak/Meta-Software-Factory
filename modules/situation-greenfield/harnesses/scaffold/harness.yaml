@@ -1,0 +1,79 @@
+id: scaffold
+name: Scaffold
+version: 1
+description: >-
+  Greenfield start: decides the stack where the profile and spec leave it open, initialises a
+  repository per workspace, scaffolds a compiling walking skeleton with the real test substrate
+  wired and proven, then proves every surface builds and installs the result as the factory's
+  knowledge (project, conventions, build commands, decisions). Configure runs it automatically on
+  an empty workspace.
+icon: "🌱"
+color: "#15803d"
+tags: [factory, setup, greenfield]
+
+inputs:
+  - name: spec
+    kind: path
+    label: Spec or documentation (optional)
+    help: A file or folder describing what will be built. Without it, the skeleton follows the profile's workspaces and stacks only.
+    required: false
+  - name: notes
+    kind: text
+    label: Anything the scaffold should know (optional)
+    help: Technology preferences, hosting constraints, things to avoid.
+    required: false
+
+defaults:
+  timeout_s: 5400
+  allowed_tools: [Read, Write, Edit, Bash, Glob, Grep, WebFetch]
+  permission_mode: bypass
+  on_limit: wait
+  heartbeat_s: 20
+
+billing:
+  subscription_only: true
+
+agents:
+  greenfield_scaffolder:
+    id: greenfield_scaffolder
+    brief: agents/greenfield_scaffolder.md
+    label: Scaffold
+    description: Decides the open stack choices, initialises the repositories, scaffolds a compiling skeleton with a proven test substrate, writes the project knowledge.
+    color: "#15803d"
+    icon: "🌱"
+
+artifacts:
+  project_md:     {id: project_md,     kind: markdown, path: knowledge/project.md,       summary: true, description: "What the project is, its surfaces, how to build/test/boot/regenerate each, the test substrate, what could not be stood up"}
+  conventions_md: {id: conventions_md, kind: markdown, path: knowledge/conventions.md,   required: false, description: "The conventions the skeleton establishes (layout, naming, error handling, testing style), with file examples"}
+  build_status:   {id: build_status,   kind: json,     path: knowledge/build_status.json, description: "Per-surface commands: {repos: [{repo, cwd, build_command, test_command, e2e_command, smoke_command, ok, notes}]}"}
+  decisions_md:   {id: decisions_md,   kind: markdown, path: knowledge/decisions.md,     summary: true, description: "Every stack and architecture decision, with the reason and the alternatives; unilateral calls flagged for the person"}
+
+phases:
+  - id: scaffold
+    type: agent
+    agent: greenfield_scaffolder
+    produces: [project_md, conventions_md, build_status, decisions_md]
+    context: {docs: true, prior_summaries: false}
+
+  - id: build_floor
+    type: gate
+    label: Build floor
+    run: ../../gates/build_floor.py
+    interpreter: [python]
+    on_fail: retry_previous
+    max_retries: 2
+    resumable: false
+
+  - id: record_decisions
+    type: gate
+    label: Record decisions
+    run: ../../gates/greenfield_record_decisions.py
+    interpreter: [python]
+    on_fail: halt
+
+  - id: install
+    type: gate
+    label: Install knowledge
+    run: ../../gates/install_knowledge.py
+    interpreter: [python]
+    on_fail: halt

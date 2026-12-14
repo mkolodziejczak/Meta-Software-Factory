@@ -156,6 +156,11 @@ def cmd_self(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # module icons are emoji; Windows consoles are not UTF-8
+        except (AttributeError, ValueError):
+            pass
     ap = argparse.ArgumentParser(prog="msf", description=f"Meta Software Factory {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

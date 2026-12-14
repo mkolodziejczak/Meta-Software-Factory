@@ -1,0 +1,25 @@
+id: workflow-issue-sdlc
+version: 0.1.0
+title: Issue to pull request
+category: workflow
+icon: "🎫"
+summary: An issue-driven workflow - fetch and classify the issue, a scout council for complex ones, plan, implement, test, adversarial review and fix until it passes, update docs, draft the pull request.
+description: |
+  - Team **Issue SDLC Team** (`sdlc_team`): lead, three read-only scouts (locator: exact files and
+    symbols; pattern: conventions to copy; impact: blast radius, callers, tests), planner, implementer,
+    tester, adversarial reviewer, documenter.
+  - Process **Issue to pull request** (`issue_sdlc`): setup (fetch with `gh issue view`, classify
+    bug/feature/chore, acceptance criteria, simple vs complex, test baseline) → scout council in
+    parallel (complex issues only) → plan → implement → tests → review → fix until the review
+    passes (cap 3) → document → report (branch name and PR description; nothing pushed unless asked).
+  - Recipe **Fix an issue**.
+  - Step ids follow the catalog convention (`setup`, `plan`, `implement`, `tests`, `review`, `fix`,
+    `document`, `report`) so quality-gate modules attach their checks.
+requires: [core, integration-github]
+conflicts: []
+kernel_features: [recipes]
+inserts: []
+questions: []
+python_dependencies: []
+coding_agents: []
+origin: AIFramework sdlc workflow (scout locator/pattern/impact, plan, implement, test, review, document agents; plan council)

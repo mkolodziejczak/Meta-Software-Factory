@@ -1,0 +1,17 @@
+id: stack-vue
+version: 0.1.0
+title: Vue
+category: stack
+icon: "🟩"
+summary: Vue 3 standards - Composition API and script setup, reactivity pitfalls, Pinia, routing, accessibility, and behavioural tests with Vue Test Utils or Testing Library.
+description: |
+  - Rules: `rules/vue.md`: single-file components, props/emits contracts, reactivity (`ref`,
+    `reactive`, `computed`, `watch`) and its traps, composables, Pinia stores, router, forms,
+    accessibility, testing.
+  - No gate of its own: `vue-tsc --noEmit` is the framework's type check (put it in the build or a
+    script); ESLint with eslint-plugin-vue is covered by the `stack-javascript` gate, and plain
+    TypeScript files by `stack-typescript`.
+requires: [core]
+suggest_when:
+  stack: [vue]
+origin: new, with AIFramework standards-frontend

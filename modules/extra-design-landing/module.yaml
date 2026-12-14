@@ -1,0 +1,26 @@
+id: extra-design-landing
+version: 0.1.0
+title: Design - landing page variants
+category: extra
+icon: "🎨"
+summary: From a brand deck or brief to three on-brand landing-page variants - brand tokens, page structure, three parallel variants, a deterministic brand and accessibility validator with a bounded remediation loop, and a critic's comparison and recommendation.
+description: |
+  Pipeline **Design landing** (`design_landing`). Input: a deck or brief (a PDF, images, markdown, or a
+  folder of them) plus optional notes and design directions.
+
+  1. **Brand extraction** - brand tokens (colours, typography, spacing, radius, voice) as JSON, read from the
+     deck's pages and images; unknown values are marked as assumptions, never invented silently. A gate checks
+     the tokens are usable.
+  2. **Layout** - the page's section structure and copy, in the brand's voice.
+  3. **Three variants in parallel** (default directions: minimal, bold, editorial), each a static HTML/CSS
+     page in its own folder of the run.
+  4. **Validator** (deterministic gate): only token colours and fonts, WCAG AA contrast for text/background
+     pairs, `lang`, a page title, a single `h1`, heading order, one `main`, image `alt`, labelled form
+     controls, named buttons and links. Writes a report and `vars.design_violations`.
+  5. **Remediation loop** (up to 3 rounds): a remediation agent fixes the reported violations, the validator
+     re-runs.
+  6. **Design critic** - compares the variants and recommends one.
+requires: [core]
+suggest_when:
+  shape: [frontend]
+origin: AIFramework design ADW

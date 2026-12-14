@@ -1,0 +1,23 @@
+id: stack-python
+version: 0.1.0
+title: Python
+category: stack
+icon: "🐍"
+summary: Python standards (project tooling, typing, layout, exceptions, pytest behavioural tests, ruff/mypy) and a ruff/mypy gate on every implement and fix step.
+description: |
+  - Rules: `rules/python.md`: detecting the project's tooling (uv, poetry, pip, hatch), typing, layout,
+    exceptions and logging, async, pytest behavioural tests (fixtures, real boundaries, no mocks of
+    your own code), ruff/mypy, common pitfalls.
+  - Gate: `stack_python_lint.py` runs `ruff check` (when ruff is installed, on PATH or in the surface's
+    `.venv`) and `mypy` (only when the project configures it) in every surface with a Python manifest.
+    It fails only on findings in files changed in the working tree, so pre-existing findings in a
+    brownfield codebase do not block work, and skips a surface where neither tool is installed.
+    Added as a check to the `implement` and `fix` steps of every process.
+requires: [core]
+suggest_when:
+  stack: [python]
+inserts:
+  - into: process:*
+    add_check: stack_python_lint.py
+    to_steps: [implement, fix]
+origin: AIFramework standards-python, extended

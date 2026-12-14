@@ -1,0 +1,16 @@
+id: stack-swift-ios
+version: 0.1.0
+title: Swift / iOS
+category: stack
+icon: "🍎"
+summary: Swift and iOS standards (project and package layout, SwiftUI state, Swift concurrency, error handling, XCTest/Swift Testing and UI tests, SwiftLint and swift-format).
+description: |
+  - Rules: `rules/swift-ios.md`: Xcode project and Swift packages, value types and protocols,
+    SwiftUI and state ownership, async/await and actors, errors, networking and persistence,
+    testing (Swift Testing, XCTest, UI tests), tooling and pitfalls.
+  - No gate: building and testing need Xcode on macOS (`xcodebuild`); Configure records those commands
+    and the build floor runs them. SwiftLint is documented in the rules.
+requires: [core]
+suggest_when:
+  stack: [swift-ios]
+origin: new

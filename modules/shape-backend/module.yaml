@@ -1,0 +1,20 @@
+id: shape-backend
+version: 0.1.0
+title: Backend service
+category: shape
+icon: "🗄️"
+summary: Standards for services and APIs - resource and error design, validation at the boundary, data and migrations, security, performance, observability, and behavioural tests against a real substrate.
+description: |
+  - Rules: `rules/backend.md`: API design (resources, status codes, one error shape, pagination,
+    idempotency), validation, persistence (parameterised queries, transactions, N+1, reversible
+    migrations), security (authn/authz on every route, secrets, input limits), performance,
+    observability, and how to test a service behaviourally (real router, ephemeral database).
+  - Adds a ground rule to every process: changes to an API or schema are listed in the report.
+requires: [core]
+suggest_when:
+  shape: [backend]
+inserts:
+  - into: process:*
+    add_rule: "Backend: any change to an API (route, request/response shape, status code, error code) or to the database schema is listed explicitly in the report, with the migration and whether it is backward compatible."
+    optional: true
+origin: AIFramework standards-backend, extended

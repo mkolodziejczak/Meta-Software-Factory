@@ -1,0 +1,22 @@
+id: gate-baseline
+version: 0.1.0
+title: Test baseline
+category: quality-gate
+icon: "📏"
+summary: Records which tests already fail before any change, so later regressions are measured against this run's own starting point.
+description: |
+  Wires the core gate `baseline.py` into the `setup` step of every process, after the build floor.
+  It runs each surface's test command and writes `<run>/baseline.json`: the failing tests at the
+  start of the run. The regression and e2e floors prefer this run-local baseline over the older
+  `knowledge/baseline.json` recorded by Configure, so a workspace that changed since Configure is
+  judged fairly. Recording never fails on test failures; it fails only when no test commands are
+  known (run Configure).
+
+  Requires the build floor: a baseline taken over a broken build is meaningless, and the build
+  check must come first so that a broken setup is sent back rather than halting the run.
+requires: [core, gate-build-floor]
+inserts:
+  - into: process:*
+    add_check: baseline.py
+    to_steps: [setup]
+origin: Builder gates (core baseline.py)

@@ -1,0 +1,17 @@
+id: stack-rust
+version: 0.1.0
+title: Rust
+category: stack
+icon: "🦀"
+summary: Rust standards (ownership-friendly design, error handling with Result, crate layout, unit/integration/doc tests, rustfmt and clippy) and a clippy gate for pipelines.
+description: |
+  - Rules: `rules/rust.md`: crate and workspace layout, types and ownership, errors, async,
+    unsafe, testing (unit, integration in `tests/`, doc tests), tooling and pitfalls.
+  - Gate: `stack_rust_lint.py` runs `cargo clippy --all-targets -- -D warnings` in every surface with
+    a `Cargo.toml` and fails only on findings in files changed in the working tree. It is **not**
+    added to process steps (clippy on a cold cache can take minutes); name it in a step's `check:`
+    or a pipeline gate where the time is acceptable.
+requires: [core]
+suggest_when:
+  stack: [rust]
+origin: new

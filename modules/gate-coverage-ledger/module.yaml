@@ -1,0 +1,37 @@
+id: gate-coverage-ledger
+version: 0.1.0
+title: Coverage ledger
+category: quality-gate
+icon: "📒"
+summary: Every requirement of the spec is tracked in a ledger and must end covered by a real test or waived with a reason - checked after review.
+description: |
+  - Rule (every process): the team keeps `<run>/coverage.json`, one entry per requirement of the
+    spec. Test design writes it; review re-checks it against reality and updates it.
+  - Gate `coverage_ledger.py` on the `review` step: fails while any requirement is `open`, a
+    `covered` entry names no test file that exists, or a `waived` entry has no reason. A failure
+    sends the review back to close or honestly waive what is left.
+
+  Ledger shape:
+  ```json
+  {"requirements": [{"id": "order-cancel-only-when-open",
+                     "text": "Only an unshipped order can be cancelled.",
+                     "status": "covered", "tests": ["api/tests/test_cancel.py"], "reason": ""}]}
+  ```
+  The gate checks only what the disk can show. Whether a test really proves its requirement is
+  the reviewer's job.
+requires: [core]
+inserts:
+  - into: process:*
+    add_rule: >-
+      Keep a coverage ledger at {run_dir}/coverage.json: {"requirements": [{"id", "text", "status":
+      "covered" | "waived" | "open", "tests": [test file paths], "reason"}]}, one entry per discrete
+      requirement of the spec (every feature, hard rule, prohibition, stored field and option the
+      spec offers). Whoever designs the tests writes it - "covered" only with a test that would fail
+      if the feature were an empty stub, "open" for anything not yet tested. Review re-checks every
+      entry against the running system and updates it. It may end with no "open" entry: close each
+      with a real test, or waive it with a reason a person can check (cannot be tested
+      deterministically here, or a person scoped it out). Never mark covered what a stub would pass.
+  - into: process:*
+    add_check: coverage_ledger.py
+    to_steps: [review]
+origin: Builder-Harness coverage ledger (spec_to_build coverage_check.py)

@@ -1,0 +1,37 @@
+# Decisions
+
+The record of every stack and architecture decision for {{ factory.name }}: what was decided, why,
+and what else was considered. Agents read it before planning and add to it when they make a
+decision that later work depends on. Newest decisions go at the end of their section; a reversed
+decision is marked as superseded, never deleted.
+
+Source of each decision: **given** (profile, spec or the person), **decided** (by an agent,
+open for review), **answered** (the person chose when asked).
+
+## Workspaces (given by the profile)
+
+{% for w in workspaces -%}
+- `{{ w.id }}` at `{{ w.path }}`: {{ w.shape or "shape not set" }}; stack: {{ w.stack | join(", ") if w.stack else "not set" }}{% if w.description %}. {{ w.description }}{% endif %}
+{% else -%}
+- None listed in the profile yet. The scaffold decides the workspaces from the spec.
+{% endfor %}
+{%- if stacks %}
+Stacks fixed by the profile: {{ stacks | join(", ") }}.
+{% endif %}
+
+## Stack and tooling
+
+To be completed by the scaffold, per workspace: framework, datastore and migration tool, API
+contract format and code generator, test tooling (unit, behavioural, end-to-end), package
+manager, formatter and linter.
+
+| Workspace | Decision | Reason | Alternatives | Source |
+|---|---|---|---|---|
+
+## Architecture
+
+Layout, module boundaries, how the surfaces talk to each other, authentication, configuration.
+
+## Open questions
+
+Decisions deferred on purpose, with what would settle them.

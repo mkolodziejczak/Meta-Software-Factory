@@ -1,0 +1,17 @@
+id: gate-build-floor
+version: 0.1.0
+title: Build floor
+category: quality-gate
+icon: "🧱"
+summary: Every surface must build before work starts - the build floor runs after the setup step of every process and sends a broken setup back.
+description: |
+  Wires the core gate `build_floor.py` into the `setup` step of every process. It re-runs each
+  surface's build command (from the run's `build_status` or `knowledge/build_status.json`, which
+  Configure writes) and requires exit 0. It answers only "does it build", never "is it correct".
+  A failure sends the setup step back to its owner with the failing surfaces and their output.
+requires: [core]
+inserts:
+  - into: process:*
+    add_check: build_floor.py
+    to_steps: [setup]
+origin: Builder gates (core build_floor.py)

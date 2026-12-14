@@ -1,0 +1,18 @@
+id: stack-dotnet
+version: 0.1.0
+title: .NET (C#)
+category: stack
+icon: "🟪"
+summary: .NET/C# standards (solution layout, nullable reference types, async, DI, exceptions vs results, xUnit and WebApplicationFactory tests, analyzers and dotnet format) and a warnings-as-errors build gate for pipelines.
+description: |
+  - Rules: `rules/dotnet.md`: solution layout, language settings, async, dependency injection,
+    error handling, ASP.NET Core APIs, EF Core, testing (xUnit, WebApplicationFactory,
+    Testcontainers), tooling and pitfalls.
+  - Gate: `stack_dotnet_lint.py` runs `dotnet build -warnaserror` in every surface with a solution or
+    project file and fails only on diagnostics in files changed in the working tree. It is **not**
+    added to process steps (a full build is slow and the build floor already builds); name it in a
+    step's `check:` or a pipeline gate.
+requires: [core]
+suggest_when:
+  stack: [dotnet]
+origin: new

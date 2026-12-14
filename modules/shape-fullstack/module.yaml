@@ -1,0 +1,21 @@
+id: shape-fullstack
+version: 0.1.0
+title: Full stack (backend + clients)
+category: shape
+icon: "🔗"
+summary: Rules for a backend together with the web or mobile clients that consume it - one API contract, regenerated clients, changes that land on every surface together, and end-to-end tests across them.
+description: |
+  Selected automatically when a profile has a backend and a frontend or mobile workspace.
+
+  - Rules: `rules/fullstack.md`: the contract as the source of truth, the order of a cross-surface
+    change (contract → server → regenerate → client → end-to-end), compatibility with deployed
+    clients, shared auth and error semantics, local development of the whole system, and end-to-end
+    tests that cross surfaces.
+  - Adds a ground rule to every process: a feature that crosses surfaces is done only when every
+    surface is updated and an end-to-end path through them has been exercised.
+requires: [core, shape-backend]
+inserts:
+  - into: process:*
+    add_rule: "Full stack: a change to the API contract is made in the contract first, the server implements it, every client is regenerated from it (never hand-edited), and the feature is done only when an end-to-end path from each affected client through the real server has been exercised."
+    optional: true
+origin: new

@@ -164,11 +164,29 @@ def test_step_check_becomes_a_retrying_gate(froot):
     team = TeamLibrary(Path(__file__).resolve().parent / "fixtures" / "library" / "teams").get("solo")
     spec = compose(team, proc)
     ids = [p.id for p in spec.phases]
-    assert ids[:2] == ["build", "build_check1"]
+    assert ids[:2] == ["build", "build_check"]
     gate = spec.phases[1]
     assert isinstance(gate, GatePhase) and gate.on_fail == "retry_previous" and gate.max_retries == 2
-    assert Path(gate.run) == froot / "gates" / "build_floor.py"
+    assert Path(gate.args[0]) == froot / "gates" / "build_floor.py" and gate.run.endswith("gate_chain.py")
     loop = next(p for p in spec.phases if p.id == "fix_loop")
-    body = [p.id for p in loop.body]
-    assert body[:3] == ["fix", "fix_check1", "fix_check2"]
-    assert loop.body[2].on_fail == "halt"
+    body = loop.body
+    assert [p.id for p in body][:2] == ["fix", "fix_check"]
+    assert [Path(a).name for a in body[1].args] == ["a.py", "b.py"] and body[1].on_fail == "retry_previous"
+
+
+def test_gate_chain_stops_at_first_failure_and_merges_vars(tmp_path):
+    import os
+    import subprocess
+
+    ok = tmp_path / "ok.py"
+    ok.write_text("import json; print(json.dumps({'passed': True, 'reason': 'fine', 'vars': {'a': 1}}))\n", encoding="utf-8")
+    bad = tmp_path / "bad.py"
+    bad.write_text("import json; print(json.dumps({'passed': False, 'reason': 'broken'}))\n", encoding="utf-8")
+    never = tmp_path / "never.py"
+    never.write_text("raise SystemExit('should not run')\n", encoding="utf-8")
+    chain = Path(__file__).resolve().parents[1] / "swarm" / "gate_chain.py"
+    out = subprocess.run([sys.executable, str(chain), str(ok), str(bad), str(never)], capture_output=True, text=True, env=os.environ.copy()).stdout
+    v = json.loads(out.strip().splitlines()[-1])
+    assert v["passed"] is False and v["reason"] == "bad: broken" and v["vars"] == {"a": 1}
+    out = subprocess.run([sys.executable, str(chain), str(ok), str(ok)], capture_output=True, text=True).stdout
+    assert json.loads(out.strip().splitlines()[-1])["passed"] is True
