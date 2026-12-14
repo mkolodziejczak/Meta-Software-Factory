@@ -134,10 +134,10 @@ function BoardPage() {
       <PageHeader
         title="Board"
         description="Your documentation split into tasks, from Backlog to Done. Start a card to hand it to the factory."
-        actions={<>
+        actions={d && d.cards.length > 0 ? <>
           <Button icon={<Plus size={15} />} onClick={() => setAdding(true)}>Add card</Button>
           <Button variant="primary" icon={<FileUp size={15} />} onClick={() => setImporting(true)}>Import from documentation</Button>
-        </>}
+        </> : undefined /* the empty board offers both itself */}
       />
       {!d ? <Loading rows={4} /> : (
         <>

@@ -42,7 +42,7 @@ function ProjectHome() {
         meta={configured ? <><span>Configured {since(configured.at)}</span><Link className="hover:text-ink hover:underline" to={`/work/${configured.run_id}`}>by run {configured.run_id}</Link></> : undefined}
         actions={configure && (configuring
           ? <Link to={`/work/${configuring.run_id}`}><Button icon={<RefreshCw size={14} className="animate-spin" />}>Configure is running</Button></Link>
-          : <Button variant={configured ? "secondary" : "primary"} icon={<RefreshCw size={14} />} onClick={() => setLaunch(configure)}>{configured ? "Run Configure again" : "Configure the factory"}</Button>)} />
+          : <Button variant="secondary" icon={<RefreshCw size={14} />} onClick={() => setLaunch(configure)}>{configured ? "Run Configure again" : "Configure the factory"}</Button>)} />
       {q.isError ? <ErrorNote error={q.error} retry={() => q.refetch()} /> : !d ? <Loading rows={5} /> : (
         <>
           {!configured && (
