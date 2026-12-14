@@ -308,6 +308,16 @@ Generation fails rather than producing a factory that does not work:
 Implemented in `metafactory/msf/validate.py`; `msf validate <factory>` re-runs them. End-to-end runs
 with a real coding agent on sample projects are the job of the test projects (build order step 8).
 
+## 10a. The user interface
+
+Two dedicated apps on one design system ("Calm line": calm light/dark dashboard, the work line as
+its signature element), described in [UI.md](UI.md). The **factory app**: Home, Work (list, new
+work, the run page with steps, checks, code changes, conversation, agents), Inbox, Ask the team,
+Activity, Quality, Spend (with enforced budgets), Schedules, Project (what the factory knows) and
+Factory (workflows, roles, rules, coding agents, modules, privacy, settings). The **metafactory
+app**: Factories (portfolio), a factory's page (upgrade, harvest, validate, retire), New factory
+with a live preview, Catalog, Presets, Harvest, Kernel. Swarm Studio's original pages were removed.
+
 ## 11. The metafactory app
 
 Pages, all on the kernel studio:
