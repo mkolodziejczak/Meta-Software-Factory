@@ -2416,6 +2416,10 @@ for _m in MODULES.all():
     for _router in _m.routers:
         app.include_router(_router, prefix=f"/api/m/{_m.id}")
 
+from server.views import router as _views_router  # noqa: E402 — the app's own screens
+
+app.include_router(_views_router)
+
 
 # ---------------------------------------------------------------------------
 # WebSockets

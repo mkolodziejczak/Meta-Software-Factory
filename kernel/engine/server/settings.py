@@ -41,6 +41,10 @@ class Settings(BaseModel):
     timezone: str = Field(default_factory=local_timezone, description="IANA zone the recipe schedules are read in; defaults to this machine's")
     schedules_enabled: bool = True
     default_chat_agent: str = Field(default="", description="The standing agent a Slack DM or @mention talks to when it names none")
+    budget_run_usd: float = Field(default=0, ge=0, description="Spending limit per run in dollars; 0 = none")
+    budget_day_usd: float = Field(default=0, ge=0, description="Spending limit per day (studio timezone); 0 = none")
+    budget_week_usd: float = Field(default=0, ge=0, description="Spending limit per week, Monday to Sunday; 0 = none")
+    budget_action: str = Field(default="pause", description="At a limit: pause (ask to continue), stop, or alert")
     question_timeout_h: int = Field(default=24, ge=0, le=720, description="Fail a run parked on an unanswered question after this long; 0 = wait forever")
 
 

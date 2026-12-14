@@ -41,16 +41,16 @@ DEFAULT_RUNS = Path(os.getenv("SWARM_RUNS", ROOT / "runs"))
 DEFAULT_AGENTS = Path(os.getenv("SWARM_AGENTS", ROOT / "agents"))
 
 
-def _parse_inputs(pairs: list[str]) -> dict[str, object]:
+def _parse_inputs(pairs: list[str], spec=None) -> dict[str, object]:
+    """key=value pairs. Only inputs the spec declares as `path_list` are split on commas: a task
+    or any other text keeps its commas."""
+    lists = {i.name for i in getattr(spec, "inputs", []) if i.kind == "path_list"} if spec is not None else set()
     out: dict[str, object] = {}
     for pair in pairs:
         key, sep, value = pair.partition("=")
         if not sep:
             raise SystemExit(f"--input expects key=value, got {pair!r}")
-        if "," in value and not Path(value).exists():
-            out[key] = [v.strip() for v in value.split(",") if v.strip()]
-        else:
-            out[key] = value
+        out[key] = [v.strip() for v in value.split(",") if v.strip()] if key in lists else value
     return out
 
 
@@ -171,7 +171,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             workspace = str(AgentLibrary(args.agents).ensure_home(agent)) if agent else home
             print(f"workspace: {workspace} (the lead agent's home)")
     state = create_run(
-        spec, hdir, workspace=workspace or ".", inputs=_parse_inputs(args.input), runs_root=args.runs, run_id=args.run_id
+        spec, hdir, workspace=workspace or ".", inputs=_parse_inputs(args.input, spec), runs_root=args.runs, run_id=args.run_id
     )
     if args.team:
         state.update(team_id=args.team, process_id=args.process)

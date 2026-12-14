@@ -848,7 +848,46 @@ class Runner:
             out[r.id] = for_loose_role(d, r.id)
         return out
 
+    def _budget_gate(self, phase: AgentPhase) -> None:
+        """Before every agent session: enforce the studio's spending limits (swarm/budget.py)."""
+        from swarm import budget  # noqa: PLC0415
+        from swarm import questions as q_mod  # noqa: PLC0415
+
+        runs_root = Path(self.state.run_dir).parent
+        # An answered budget question from an earlier pause: apply it once.
+        for q in q_mod.answered_questions(self.state.run_dir, budget.PHASE):
+            if q.delivered:
+                continue
+            q_mod.mark_delivered(self.state.run_dir, q.id)
+            scope_amount = (q.options[-1] if q.options else "")
+            if q.decision == "reject" or q.answer.strip().lower() in ("no", "stop", "reject"):
+                raise RunHalted(f"stopped at the spending limit by {q.answered_by or 'you'}")
+            scope, _, amount = scope_amount.partition("=")
+            allow = dict(self.state.vars.get("_budget_allow") or {})
+            try:
+                allow[scope] = float(allow.get(scope, 0)) + float(amount)
+            except ValueError:
+                pass
+            self.state.vars["_budget_allow"] = allow
+            self.state.save()
+        hit = budget.check(self.state, runs_root)
+        if hit is None:
+            return
+        if hit["action"] == "alert":
+            self.emit(EventKind.LOG, f"spending {hit['label']} ${hit['spent']:.2f} is over the ${hit['ceiling']:.2f} limit", phase_id=phase.id, level="warn")
+            return
+        if hit["action"] == "stop":
+            raise RunHalted(f"spending limit reached: {hit['label']} ${hit['spent']:.2f} of ${hit['ceiling']:.2f}")
+        pending = q_mod.open_questions(self.state.run_dir, budget.PHASE)
+        q = pending[0] if pending else q_mod.ask(
+            self.state.run_dir, budget.question_text(hit, self.state.title or self.state.run_id), run_id=self.state.run_id,
+            phase_id=budget.PHASE, asked_by="factory", kind="approval", options=[f"{hit['scope']}={hit['limit']}"],
+        )
+        self.emit(EventKind.LOG, q.text, phase_id=phase.id, level="warn", question=q.id)
+        raise WaitingForHuman(q.id, phase.id, q.text)
+
     def _agent_phase(self, phase: AgentPhase, scope: Scope, *, workspace: str | None = None) -> AgentResult:
+        self._budget_gate(phase)
         agent = self.spec.agents[phase.agent]
         outputs = self._outputs_for(phase, scope)
         brief = prompt_mod.read_brief(self.harness_dir, agent)
@@ -1796,6 +1835,14 @@ def create_run(
         inputs=dict(inputs),
     )
     state.save()
+    # Record where every repository in the workspace starts, so the run's code changes can be
+    # shown later. Read-only for the repositories (see swarm/changes.py).
+    try:
+        from swarm import changes as changes_mod  # noqa: PLC0415
+
+        changes_mod.snapshot(state.workspace, run_dir)
+    except Exception:  # noqa: BLE001 — never block a run on a diff snapshot
+        pass
     # Snapshot the spec so a later edit in the studio cannot change what a
     # running (or resumed) run is executing against. Composed specs (team ×
     # process) have no harness.yaml on disk — dump the spec itself.
