@@ -1,0 +1,12 @@
+# Preset: a starting point in the metafactory's New factory page.
+name: greenfield-prototype
+title: Greenfield prototype
+description: An empty folder and an idea. A scaffold pipeline picks the stack and stands up a walking skeleton, then specs become working features fast, with just enough checks.
+situation: greenfield
+workspaces:
+  - {id: app, path: ., shape: backend, stack: []}
+workflows: [spec-to-build, implement-first]
+gates: [build-floor, regression-floor, cold-smoke]
+extras: [deliberation]
+ux: [tool-summaries]
+approvals: [plan]

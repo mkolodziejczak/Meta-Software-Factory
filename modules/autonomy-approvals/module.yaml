@@ -1,5 +1,5 @@
 id: autonomy-approvals
-version: 0.1.0
+version: 0.2.0
 title: Approvals
 category: autonomy
 icon: "✋"
@@ -15,9 +15,13 @@ description: |
   - **before-deploy**: nothing is deployed, released or migrated on a shared environment without
     your approval.
   - **spend-over**: when a run's accumulated cost crosses *spend_limit_usd*, an Inbox item and a
-    warning on the run tell you (the limit is editable at runtime in **Settings → Modules**).
+    warning on the run tell you.
 
-  The active points are written to `rules/approvals.md` (every agent reads it). A step
+  The active points are written to `rules/approvals.md` (every agent reads it). Change the points
+  and the limit at runtime on **Factory → Modules → Approvals**, with
+  `PUT /api/m/autonomy-approvals/settings`, or `factory approvals --points plan,before-merge
+  --limit 30`; the rule file is rewritten to match. Home shows the points in force and recent
+  spend alerts. A step
   `approve_plan` is added after the `plan` step of every process that has one; it does nothing
   when *plan* is not an approval point. Status: `GET /api/m/autonomy-approvals/status`, or
   `factory approvals`.
@@ -33,7 +37,7 @@ questions:
     label: Alert when one run has spent more than (USD)
     kind: int
     default: 20
-    help: Used by the spend-over point; editable later in Settings.
+    help: Used by the spend-over point; editable later on the factory's Approvals page.
 inserts:
   - into: process:*
     after: plan

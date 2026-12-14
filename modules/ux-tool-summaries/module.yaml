@@ -1,5 +1,5 @@
 id: ux-tool-summaries
-version: 0.1.1
+version: 0.2.0
 title: Tool summaries
 category: ux
 icon: "📝"
@@ -8,6 +8,11 @@ description: |
   - Deterministic sentences for every tool call ("Edited api/orders.go", "Ran go test ./..."), instantly, for free.
   - Optional narration: after every N tool calls and when a session ends, a small model writes two sentences on
     what the agent is doing and why, using the factory's own coding agent CLI (works with all four).
-  - A **Summary** tab on every run and a "Now" panel on its overview; `factory summaries <run>` for agents.
+  - A **Summary** tab on every run: what happened, step by step and agent by agent (what each agent
+    said, its actions as sentences, team messages, checks, questions; narrations highlighted). It is
+    built from the run's event log, so runs from before the module was added get one too.
+  - A "Now" panel on a running run's overview, and "What agents are doing" on Home while work runs.
+  - `factory summaries <run>` prints the same timeline for agents; `GET /api/m/ux-tool-summaries/runs/<run>`,
+    `/runs/<run>/now` and `/now` serve it.
 requires: [core]
 origin: new (Tiny Software Factories level 2 "tool summaries")

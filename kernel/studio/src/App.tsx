@@ -74,6 +74,7 @@ export default function App() {
           </Routes>
         </ErrorBoundary>
       </AppShell>
+      {collect("shell").map((S, i) => <S key={i} />)}
     </ToastProvider>
   );
 }

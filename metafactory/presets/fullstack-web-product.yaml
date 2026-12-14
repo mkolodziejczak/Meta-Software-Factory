@@ -1,0 +1,15 @@
+# Preset: a starting point in the metafactory's New factory page. Two repositories side by side
+# (api/ and web/) in one project folder; point the paths at yours.
+name: fullstack-web-product
+title: Full-stack web product
+description: An API and a web app, usually two repositories. Specs become tested features end to end; issues, retrospectives, a backlog and approval before merge.
+situation: brownfield
+workspaces:
+  - {id: api, path: api, shape: backend, stack: []}
+  - {id: web, path: web, shape: frontend, stack: [typescript]}
+workflows: [spec-to-build, issue-sdlc, tdd, retro]
+gates: [build-floor, baseline, regression-floor, coverage-ledger, web-e2e, cold-smoke, security-scan]
+integrations: [github, ci]
+ux: [tool-summaries]
+features: [backlog]
+approvals: [plan, before-merge]

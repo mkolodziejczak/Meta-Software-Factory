@@ -1,18 +1,21 @@
 id: ux-themes
-version: 0.1.0
+version: 0.2.0
 title: Themes
 category: ux
 icon: "🎨"
-summary: Pick the factory UI's look (dark, light, high contrast, solarized, or your own accent and colours); agents can change it too.
+summary: Pick the factory UI's look (calm, high contrast, solarized, paper, slate, or your own accent colour), in light and in dark; agents can change it too.
 description: |
-  The theme is a module setting, so it changes from Settings, from the API (`PUT /api/modules/ux-themes/settings`)
-  or from the command line (`factory theme set light`, `factory theme accent "#7c3aed"`): agentic access parity.
-  The profile's `theme: {preset, accent}` is the starting point.
+  Each theme defines a light and a dark variant, so it works with the light/dark switch every
+  person sets for their own browser. An accent colour replaces the theme's brand colour in both.
+  Pick it on **Factory → Modules → Themes** (the Appearance page), from the API
+  (`PUT /api/modules/ux-themes/settings`) or from the command line (`factory theme set solarized`,
+  `factory theme accent "#7c3aed"`, `factory theme list`): agentic access parity. The profile's
+  `theme: {preset, accent}` is the starting point.
 requires: [core]
 questions:
   - id: preset
     label: Starting theme
     kind: choice
-    choices: [dark, light, contrast, solarized]
-    default: dark
+    choices: [calm, contrast, solarized, paper, slate]
+    default: calm
 origin: new (Tiny Software Factories level 2 "UI customisation")

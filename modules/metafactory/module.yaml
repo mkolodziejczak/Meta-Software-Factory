@@ -1,15 +1,20 @@
 id: metafactory
-version: 0.1.1
+version: 0.2.0
 title: Metafactory
 category: metafactory
 icon: "🏭"
 summary: Turns a factory into the metafactory - the GUI and agent team that design, generate, upgrade and harvest software factories.
 description: |
-  Pages: **New factory** (wizard: project → modules → questions → coding agents → review → generate),
-  **Catalog** (every module, its contents and files, editable), **Factories** (every generated factory, drift
-  against the catalog, upgrade, harvest, retire), **Kernel**.
+  Pages (the metafactory app's own section): **Factories** (every generated factory: health, activity,
+  spend, drift against the catalog, local changes to harvest, whether its app runs), a **factory page**
+  (modules vs catalog, runs, spend, checks, Upgrade with preview and conflict choices, Harvest with diffs,
+  Validate, Retire), **New factory** (project folder → identity → workspaces → modules → questions →
+  coding agents → review, with a live preview of the workflows, steps and checks it will have),
+  **Catalog** (what each module does to a factory, who uses it, its files, editable, version bumps),
+  **Presets** (starting points in `metafactory/presets/` and saved profiles), **Harvest** (catalog
+  branches from factories: test, merge, discard) and **Kernel**.
   Team: the Metafactory lead (your single interface), a module engineer, a factory owner. Processes: new module,
-  harvest review, upgrade factories. Everything is also `factory msf …` for agents.
+  harvest review, upgrade factories. Everything is also `factory msf …` and `factory metafactory …` for agents.
 requires: [core]
 python_dependencies: ["jinja2>=3.1"]
 origin: new

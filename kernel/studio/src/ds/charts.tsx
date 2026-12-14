@@ -57,7 +57,7 @@ export function TimeBars({ data, height = 168, format = (v: number) => String(v)
   const plotW = Math.max(0, width - padL);
   const plotH = height - padB - padT;
   const slot = plotW / n;
-  const barW = Math.max(2, Math.min(36, slot - 4));
+  const barW = Math.max(2, Math.min(24, slot - 4));
   const every = labelEvery ?? Math.max(1, Math.ceil(n / Math.max(1, Math.floor(plotW / 64))));
   const r = Math.min(4, barW / 2);
   const roundTop = (x: number, y: number, w: number, h: number) =>

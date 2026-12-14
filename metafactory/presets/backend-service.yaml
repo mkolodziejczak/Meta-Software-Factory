@@ -1,0 +1,13 @@
+# Preset: a starting point in the metafactory's New factory page. Detect or edit the workspaces
+# (folder, shape, stack) for your project; everything else can be changed before generating.
+name: backend-service
+title: Backend service
+description: An API or service in one repository. Test-first and issue-driven work, guarded by build, regression, cold-start and dependency checks.
+situation: brownfield
+workspaces:
+  - {id: api, path: ., shape: backend, stack: []}
+workflows: [tdd, issue-sdlc]
+gates: [build-floor, baseline, regression-floor, cold-smoke, security-scan]
+integrations: [github, ci]
+ux: [tool-summaries]
+approvals: [plan, before-merge]

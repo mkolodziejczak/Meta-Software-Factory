@@ -1,8 +1,14 @@
 id: ux-hotkeys
-version: 0.1.0
+version: 0.2.0
 title: Hotkeys
 category: ux
 icon: "⌨️"
-summary: Keyboard shortcuts for the factory UI (g r runs, g i inbox, n new work, ? help), remappable in Settings or by an agent.
+summary: Keyboard shortcuts for the factory UI (g h home, g w work, n new work, g i inbox, ? help), remappable on the factory's Hotkeys page or by an agent.
+description: |
+  Shortcuts are typed one key after the other, outside text fields: `g h` Home, `g w` Work,
+  `n` New work, `g i` Inbox, `g c` Ask the team, `g a` Activity, `g q` Quality, `g s` Spend,
+  `g p` Project, `g f` Factory, `?` the list. Change them on **Factory → Modules → Hotkeys**,
+  with `PUT /api/m/ux-hotkeys/bindings`, or `factory hotkeys --set "g b" /backlog`
+  (`--unset`, `--reset`): agentic access parity.
 requires: [core]
 origin: new (Tiny Software Factories level 2 "hotkeys")

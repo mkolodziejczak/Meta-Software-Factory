@@ -5,8 +5,10 @@ Routes (mounted at /api/m/integration-github):
     GET /health                                   gh installed / signed in, workspaces known
     GET /issues?workspace=<id>&state=open         issues of one workspace, or of all when omitted
     GET /issues/{number}?workspace=<id>           one issue with body and comments
+    GET /repo                                     per workspace: GitHub repository, branch, CI of its head
 
-CLI (agentic access parity): ``factory issues [--workspace id] [--state open] [--number N] [--json]``.
+CLI (agentic access parity): ``factory issues [--workspace id] [--state open] [--number N] [--json]``,
+``factory github-status [--json]``.
 
 Everything goes through ``gh`` run in the workspace's folder, so it uses whatever account the
 person signed in with (``gh auth login``) and the repository's own remote. Nothing here writes
@@ -16,6 +18,7 @@ to GitHub.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -96,6 +99,80 @@ def get_issue(cfg: Any, number: int, workspace: str | None = None) -> dict[str, 
     return {"workspace": w["id"], "path": w["path"], "issue": issue}
 
 
+RED = {"failure", "timed_out", "cancelled", "startup_failure", "action_required"}
+_GH_URL = re.compile(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
+
+
+def _git(args: list[str], cwd: Path) -> str | None:
+    try:
+        p = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=TIMEOUT_S, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def github_slug(remote_url: str | None) -> str | None:
+    """owner/name of a GitHub remote URL (https or ssh), else None."""
+    m = _GH_URL.search((remote_url or "").strip())
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def ci_state(run: dict[str, Any] | None, head: str | None) -> str:
+    """green | red | stale-red | pending | unknown — the same reading as the github_ci_status gate."""
+    if not run:
+        return "unknown"
+    if run.get("status") != "completed":
+        state = "pending"
+    elif (run.get("conclusion") or "") in RED:
+        state = "red"
+    else:
+        state = "green"
+    if state == "red" and head and run.get("headSha") and run.get("headSha") != head:
+        state = "stale-red"
+    return state
+
+
+def repo_status(cfg: Any, use_gh: bool = True) -> dict[str, Any]:
+    """Per workspace: its GitHub repository, current branch and head, and the latest CI run on that branch."""
+    gh = _gh() if use_gh else None
+    out = []
+    for w in _workspaces(cfg):
+        path = Path(w["path"])
+        e: dict[str, Any] = {**w, "repo": None, "url": None, "branch": None, "head": None, "default_branch": None, "ci": None, "error": None}
+        out.append(e)
+        if not path.is_dir():
+            e["error"] = f"workspace folder not found: {w['path']}"
+            continue
+        if _git(["rev-parse", "--is-inside-work-tree"], path) != "true":
+            e["error"] = "not a git repository"
+            continue
+        branch = _git(["rev-parse", "--abbrev-ref", "HEAD"], path)
+        e["branch"] = None if branch in (None, "HEAD") else branch
+        e["head"] = _git(["rev-parse", "HEAD"], path)
+        remote = _git(["remote", "get-url", "origin"], path)
+        slug = github_slug(remote)
+        if not slug:
+            e["error"] = "no GitHub remote (origin)" if remote is None else f"origin is not on GitHub: {remote}"
+            continue
+        e["repo"] = slug
+        e["url"] = f"https://github.com/{slug}"
+        if not gh:
+            continue
+        try:
+            info = _run_gh(["repo", "view", slug, "--json", "defaultBranchRef,url"], path) or {}
+            e["default_branch"] = ((info.get("defaultBranchRef") or {}).get("name")) or None
+            e["url"] = info.get("url") or e["url"]
+            if e["branch"]:
+                runs = _run_gh(["run", "list", "--branch", e["branch"], "--limit", "1", "--json",
+                                "status,conclusion,headSha,workflowName,url,createdAt,displayTitle"], path) or []
+                r = runs[0] if runs else None
+                e["ci"] = {**(r or {}), "state": ci_state(r, e["head"]), "head_matches": bool(r) and r.get("headSha") == e["head"]}
+        except GhError as exc:
+            e["error"] = str(exc)
+    return {"gh_installed": bool(_gh()), "workspaces": out}
+
+
 def health(cfg: Any) -> dict[str, Any]:
     gh = _gh()
     authed: bool | None = None
@@ -140,7 +217,35 @@ def register(ctx: Any) -> None:
         except GhError as exc:
             raise HTTPException(502, str(exc)) from exc
 
+    @r.get("/repo")
+    def _repo() -> dict[str, Any]:
+        h = health(ctx.config)
+        data = repo_status(ctx.config, use_gh=bool(h["gh_authenticated"]))
+        return {**data, "gh_authenticated": h["gh_authenticated"], "detail": h["detail"]}
+
     ctx.add_router(r)
+
+    def status_setup(p: Any) -> None:
+        p.add_argument("--json", action="store_true", help="print JSON")
+
+    def status_run(args: Any) -> int:
+        data = repo_status(ctx.config)
+        if args.json:
+            print(json.dumps(data, indent=2))
+            return 0
+        if not data["gh_installed"]:
+            print("gh (GitHub CLI) is not installed: CI status unknown")
+        for w in data["workspaces"]:
+            ci = w.get("ci") or {}
+            line = f"{w['id']}: {w.get('repo') or '-'} @ {w.get('branch') or '-'}"
+            if ci:
+                line += f"  CI {ci.get('state')} ({ci.get('workflowName') or '?'}{', ' + ci['url'] if ci.get('url') else ''})"
+            if w.get("error"):
+                line += f"  [{w['error']}]"
+            print(line)
+        return 0
+
+    ctx.add_command("github-status", "each workspace's GitHub repository, branch and CI status of its head", status_setup, status_run)
 
     def setup(p: Any) -> None:
         p.add_argument("--workspace", "-w", default=None, help="workspace id (default: every workspace)")

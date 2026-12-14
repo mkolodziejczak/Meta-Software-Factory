@@ -1,0 +1,14 @@
+# Preset: a starting point in the metafactory's New factory page. Two repositories side by side
+# (api/ and app/) in one project folder; point the paths at yours.
+name: mobile-with-backend
+title: Mobile app with backend
+description: A mobile app and the API it talks to. Widget tests on real screens, backend compatibility with installed app versions, regression and build checks on both.
+situation: brownfield
+workspaces:
+  - {id: api, path: api, shape: backend, stack: []}
+  - {id: app, path: app, shape: mobile, stack: []}
+workflows: [tdd, issue-sdlc]
+gates: [build-floor, baseline, regression-floor, mobile-widget-tests, cold-smoke, security-scan]
+integrations: [github]
+ux: [tool-summaries]
+approvals: [plan, before-merge, before-deploy]

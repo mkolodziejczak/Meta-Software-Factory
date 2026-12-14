@@ -1,9 +1,9 @@
 id: integration-github
-version: 0.1.0
+version: 0.2.0
 title: GitHub
 category: integration
 icon: "🐙"
-summary: Agents work with GitHub through the gh CLI (issues, pull requests, checks, reviews), read-only unless the task says otherwise; an Issues page lists open issues per workspace and starts a run to fix one; a gate reports CI status of the branch head.
+summary: Agents work with GitHub through the gh CLI (issues, pull requests, checks, reviews), read-only unless the task says otherwise; Work gets an Issues tab (open issues per workspace, each can become new work) and Project a GitHub section (repository, branch, CI of its head); a gate reports CI status of the branch head.
 description: |
   - **Skill** `factory-github`: how agents use the `gh` CLI for issues, pull requests, checks
     and reviews. Reading is free; writing (comment, open a PR, label, push) only when the task
@@ -14,10 +14,13 @@ description: |
     workspace repository's current branch; fails only when it concluded red. Passes, with the
     reason, when `gh` is missing or not signed in.
   - **API** (`/api/m/integration-github/…`): `GET /health`, `GET /issues?workspace=<id>&state=open`,
-    `GET /issues/{number}?workspace=<id>`.
-  - **CLI**: `factory issues [--workspace <id>] [--state open|closed|all] [--number N] [--json]`.
-  - **Studio**: an **Issues** page listing open issues per workspace, with *Fix this issue*,
-    which starts the issue SDLC process on the issue (needs the `workflow-issue-sdlc` module).
+    `GET /issues/{number}?workspace=<id>`, `GET /repo` (repository, branch and CI per workspace).
+  - **CLI**: `factory issues [--workspace <id>] [--state open|closed|all] [--number N] [--json]`,
+    `factory github-status [--json]`.
+  - **Studio**: an **Issues** tab on Work listing open issues per workspace (labels, last update),
+    with *Start work on this*, which opens New work on the issue (with the issue workflow when the
+    `workflow-issue-sdlc` module is there); a **GitHub** section on Project with each workspace's
+    repository, current branch and the CI status of its head.
 
   Needs the GitHub CLI (`gh`) installed and signed in (`gh auth login`) on the machine running
   the factory, with access to the workspace repositories.

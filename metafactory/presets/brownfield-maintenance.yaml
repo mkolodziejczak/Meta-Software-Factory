@@ -1,0 +1,13 @@
+# Preset: a starting point in the metafactory's New factory page.
+name: brownfield-maintenance
+title: Brownfield maintenance
+description: A codebase you keep alive. Map it first, then issue-driven fixes with no new test failures, dependency audits, scheduled retrospectives and a backlog that outlives runs.
+situation: brownfield
+workspaces:
+  - {id: app, path: ., shape: backend, stack: []}
+workflows: [issue-sdlc, explore, retro]
+gates: [build-floor, baseline, regression-floor, security-scan]
+integrations: [github, ci]
+features: [backlog, schedules]
+ux: [tool-summaries]
+approvals: [before-merge]

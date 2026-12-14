@@ -1,0 +1,11 @@
+# Preset: a starting point in the metafactory's New factory page.
+name: cli-tool
+title: Command-line tool
+description: A CLI people and scripts rely on. Commands, flags, output and exit codes treated as a public interface; test-first or implement-first, with a cold-start check.
+situation: brownfield
+workspaces:
+  - {id: cli, path: ., shape: cli, stack: []}
+workflows: [tdd, implement-first]
+gates: [build-floor, baseline, regression-floor, cold-smoke]
+integrations: [github]
+ux: [tool-summaries]

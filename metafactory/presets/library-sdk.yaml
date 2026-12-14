@@ -1,0 +1,12 @@
+# Preset: a starting point in the metafactory's New factory page.
+name: library-sdk
+title: Library or SDK
+description: A package other code depends on. Test-first, every public-API change named with its semver impact, coverage tracked per requirement, CI kept green.
+situation: brownfield
+workspaces:
+  - {id: lib, path: ., shape: library, stack: []}
+workflows: [tdd]
+gates: [build-floor, baseline, regression-floor, coverage-ledger, security-scan]
+integrations: [github, ci]
+ux: [tool-summaries]
+approvals: [before-merge]

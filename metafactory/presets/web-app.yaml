@@ -1,0 +1,12 @@
+# Preset: a starting point in the metafactory's New factory page.
+name: web-app
+title: Web app
+description: A single-page or server-rendered web front end. Browser end-to-end tests after every implementation, plus build and regression checks.
+situation: brownfield
+workspaces:
+  - {id: web, path: ., shape: frontend, stack: [typescript]}
+workflows: [tdd, implement-first]
+gates: [build-floor, baseline, regression-floor, web-e2e, cold-smoke]
+integrations: [github]
+ux: [tool-summaries]
+approvals: [before-merge]

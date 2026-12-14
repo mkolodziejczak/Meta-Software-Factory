@@ -26,8 +26,13 @@ def targets(root: Path, into: str) -> list[Path]:
     return sorted(p / fname for p in base.iterdir() if (p / fname).is_file() and fnmatch.fnmatch(p.name, pattern or "*"))
 
 
+# libyaml's loader when present: the same data, several times faster (dumping stays pure Python so
+# generated files do not change).
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def _load(p: Path) -> dict[str, Any]:
-    return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    return yaml.load(p.read_text(encoding="utf-8"), Loader=_Loader) or {}  # noqa: S506 — a safe loader
 
 
 def _dump(p: Path, data: dict[str, Any]) -> None:
