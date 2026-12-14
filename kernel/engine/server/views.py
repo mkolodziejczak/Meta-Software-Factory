@@ -682,3 +682,25 @@ def interactive_render(body: RenderBody) -> dict[str, Any]:
             for cli in (interactive.CLIS if body.cli == "all" else [body.cli]):
                 done[f"{ws} [{cli}]"] = interactive.apply(interactive.plan(ws, cli), cli)
     return {"done": {k: len(v) for k, v in done.items()}, **interactive_status()}
+
+
+# ---------------------------------------------------------------------------
+# Area routers: server/views_<area>.py files each export `router` (an APIRouter under /api/v)
+# and are mounted here, so screens can grow their own endpoints without touching this file.
+# ---------------------------------------------------------------------------
+
+
+def _area_routers() -> list[Any]:
+    import importlib  # noqa: PLC0415
+
+    out = []
+    for f in sorted(Path(__file__).parent.glob("views_*.py")):
+        mod = importlib.import_module(f"server.{f.stem}")
+        r = getattr(mod, "router", None)
+        if r is not None:
+            out.append(r)
+    return out
+
+
+for _r in _area_routers():
+    router.include_router(_r)
