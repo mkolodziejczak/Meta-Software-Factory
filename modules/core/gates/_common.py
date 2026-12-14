@@ -334,6 +334,8 @@ def build_status_path(ctx: dict[str, Any]) -> Path | None:
 
 def build_commands(ctx: dict[str, Any]) -> list[dict[str, Any]]:
     """Per-surface commands; fails the gate with a clear reason when nothing is known yet."""
+    if ctx.get("run_dir") and not _CTX_RUN_DIR:
+        _CTX_RUN_DIR.append(ctx["run_dir"])
     p = build_status_path(ctx)
     if p is None:
         verdict(False, "no build commands known: run Configure first (it writes knowledge/build_status.json), "
@@ -341,8 +343,12 @@ def build_commands(ctx: dict[str, Any]) -> list[dict[str, Any]]:
     return _absolute_cwds(load_build_commands(p))
 
 
+_CTX_RUN_DIR: list[str] = []
+
+
 def _absolute_cwds(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Relative cwds in knowledge are relative to the folder that holds the factory."""
+    """Relative cwds in knowledge are relative to the folder that holds the factory; on a run that
+    works on its own branch, a cwd in the original checkout becomes the same folder in its worktree."""
     base = factory_root().parent
     out = []
     for e in entries:
@@ -350,15 +356,37 @@ def _absolute_cwds(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
         cwd = e.get("cwd")
         if cwd and not Path(cwd).is_absolute():
             e["cwd"] = str((base / cwd).resolve())
+        if e.get("cwd") and _CTX_RUN_DIR:
+            e["cwd"] = remap_to_worktree(e["cwd"], _CTX_RUN_DIR[0])
         out.append(e)
     return out
 
 
+def remap_to_worktree(path: str, run_dir: str) -> str:
+    f = Path(run_dir) / "branches.json"
+    if not f.exists():
+        return path
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except ValueError:
+        return path
+    p = Path(path).resolve()
+    for r in data.get("repos", []):
+        try:
+            rel = p.relative_to(Path(r["repo"]).resolve())
+        except ValueError:
+            continue
+        return str(Path(r["worktree"]) / rel)
+    return path
+
+
 def test_commands(ctx: dict[str, Any]) -> list[dict[str, Any]]:
+    if ctx.get("run_dir") and not _CTX_RUN_DIR:
+        _CTX_RUN_DIR.append(ctx["run_dir"])
     p = artifact_path(ctx, "test_commands")
     data = read_json(p) if p else None
     if isinstance(data, dict) and isinstance(data.get("repos"), list):
-        return data["repos"]
+        return _absolute_cwds(data["repos"])
     return derive_test_commands(build_commands(ctx))
 
 

@@ -315,6 +315,7 @@ class Runner:
             )
         except (RunHalted, PhaseFailed) as exc:
             self.state.finish("failed", error=str(exc))
+            self._commit_branch("failed")
             self.emit(EventKind.RUN_FAILED, str(exc), level="error", cost_usd=self.state.total_cost_usd)
         except Exception as exc:  # noqa: BLE001 — surface, then re-raise
             self.state.finish("failed", error=f"{type(exc).__name__}: {exc}")
@@ -322,6 +323,7 @@ class Runner:
             raise
         else:
             self.state.finish("completed")
+            self._commit_branch("completed")
             self.emit(
                 EventKind.RUN_FINISHED,
                 f"${self.state.total_cost_usd:.2f}, {self.state.agent_invocations} agent runs",
@@ -848,6 +850,18 @@ class Runner:
             out[r.id] = for_loose_role(d, r.id)
         return out
 
+    def _commit_branch(self, outcome: str) -> None:
+        """Branch per work: commit what the run left uncommitted on its own branch."""
+        try:
+            from swarm import branches  # noqa: PLC0415
+
+            title = self.state.title or str(self.state.inputs.get("task") or self.state.run_id)
+            done = branches.commit_all(self.state.run_dir, f"factory: {title[:68]}\n\nRun {self.state.run_id} ({outcome}).")
+            for d in done:
+                self.emit(EventKind.LOG, f"committed {d['files']} file(s) on the work branch in {d['repo']}", level="info", branch_commit=d)
+        except Exception as exc:  # noqa: BLE001 — never lose the run's outcome over a commit
+            self.emit(EventKind.LOG, f"could not commit the work branch: {exc}", level="warn")
+
     def _budget_gate(self, phase: AgentPhase) -> None:
         """Before every agent session: enforce the studio's spending limits (swarm/budget.py)."""
         from swarm import budget  # noqa: PLC0415
@@ -872,6 +886,13 @@ class Runner:
             self.state.save()
         hit = budget.check(self.state, runs_root)
         if hit is None:
+            for w in budget.warnings(self.state, runs_root):
+                self.emit(EventKind.LOG, f"spending {w['label']} is at ${w['spent']:.2f}, {w['pct']}% of the ${w['ceiling']:.2f} limit",
+                          phase_id=phase.id, level="warn", budget_warning=w)
+                warned = list(self.state.vars.get("_budget_warned") or [])
+                warned.append(w["key"])
+                self.state.vars["_budget_warned"] = warned
+                self.state.save()
             return
         if hit["action"] == "alert":
             self.emit(EventKind.LOG, f"spending {hit['label']} ${hit['spent']:.2f} is over the ${hit['ceiling']:.2f} limit", phase_id=phase.id, level="warn")

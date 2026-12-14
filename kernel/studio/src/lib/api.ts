@@ -693,7 +693,7 @@ export const api = {
     return req<RunRow[]>(`/api/runs?${q}`);
   },
   run: (id: string) => req<RunDetail>(`/api/runs/${id}`),
-  launch: (body: { team_id?: string | null; agent_id?: string | null; process_id?: string | null; harness_id?: string; workspace: string; inputs: Record<string, unknown>; on_limit?: string | null; title?: string | null }) =>
+  launch: (body: { team_id?: string | null; agent_id?: string | null; process_id?: string | null; harness_id?: string; workspace: string; inputs: Record<string, unknown>; on_limit?: string | null; title?: string | null; isolation?: "branch" | "none" | null }) =>
     req<RunDetail>("/api/runs", { method: "POST", body: JSON.stringify(body) }),
   compose: (who: { team_id?: string | null; agent_id?: string | null }, process_id: string | null) =>
     req<{ spec: HarnessSpec | null; problems: string[]; lead_home: string | null; assignments: Assignment[] }>("/api/compose", { method: "POST", body: JSON.stringify({ ...who, process_id }) }),

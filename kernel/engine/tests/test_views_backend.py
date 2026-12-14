@@ -191,3 +191,25 @@ def test_budget_reject_stops_the_run(tmp_path, monkeypatch):
     questions.answer(final.run_dir, q.id, "no", decision="reject")
     final = Runner(spec, tmp_path, runner_mod.RunState.load(final.run_dir), EventBus()).run()
     assert final.status == "failed" and "spending limit" in (final.error or "")
+
+
+def test_workflow_limit_and_warning_once(tmp_path):
+    root = tmp_path / "runs"
+    root.mkdir()
+    (root / "settings.json").write_text(json.dumps({"budget_workflows": {"tdd": 2.0}, "budget_warn_pct": 50}), encoding="utf-8")
+
+    class S:
+        process_id = "tdd"
+        harness_id = "software__tdd"
+        total_cost_usd = 1.2
+        vars: dict = {}
+    w = budget.warnings(S, root)
+    assert len(w) == 1 and w[0]["scope"] == "workflow:tdd"
+    S.vars = {"_budget_warned": [w[0]["key"]]}
+    assert budget.warnings(S, root) == []  # warned once
+    S.total_cost_usd = 2.1
+    hit = budget.check(S, root)
+    assert hit["scope"] == "workflow:tdd" and hit["ceiling"] == 2.0
+    S.process_id = "other"
+    S.harness_id = "software__other"
+    assert budget.check(S, root) is None

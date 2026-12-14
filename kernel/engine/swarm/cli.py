@@ -170,9 +170,25 @@ def cmd_run(args: argparse.Namespace) -> int:
             agent = AgentLibrary(args.agents).get(spec.playbook.role("lead").ref)  # type: ignore[union-attr]
             workspace = str(AgentLibrary(args.agents).ensure_home(agent)) if agent else home
             print(f"workspace: {workspace} (the lead agent's home)")
+    from swarm import branches as branches_mod  # noqa: PLC0415
+    from swarm import factory as _fm  # noqa: PLC0415
+
+    plan = None
+    run_id = args.run_id or None
+    use_branch = args.isolation == "branch" or (args.isolation is None and _fm.has("branches") and not lead_home(spec))
+    if use_branch:
+        from swarm.runner import new_run_id  # noqa: PLC0415
+
+        run_id = run_id or new_run_id(spec.id.upper()[:6])
+        plan = branches_mod.prepare(workspace or ".", run_id, str(_parse_inputs(args.input, spec).get("task") or ""))
+        if plan is not None:
+            workspace = str(plan.workspace)
+            print(f"working on branch {plan.repos[0]['branch']} in {plan.workspace}")
     state = create_run(
-        spec, hdir, workspace=workspace or ".", inputs=_parse_inputs(args.input, spec), runs_root=args.runs, run_id=args.run_id
+        spec, hdir, workspace=workspace or ".", inputs=_parse_inputs(args.input, spec), runs_root=args.runs, run_id=run_id
     )
+    if plan is not None:
+        branches_mod.save(state.run_dir, plan)
     if args.team:
         state.update(team_id=args.team, process_id=args.process)
     input_problems = prepare_inputs(spec, state)
@@ -935,6 +951,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--input", action="append", default=[], help="key=value (repeatable)")
     r.add_argument("--run-id", dest="run_id", default=None)
     r.add_argument("--on-limit", dest="on_limit", choices=["wait", "exit"], default=None)
+    r.add_argument("--branch", dest="isolation", action="store_const", const="branch", default=None, help="work on its own git branch and worktree")
+    r.add_argument("--in-place", dest="isolation", action="store_const", const="none", help="work directly in the workspace")
     r.set_defaults(fn=cmd_run)
 
     rs = sub.add_parser("resume", help="resume an interrupted run")

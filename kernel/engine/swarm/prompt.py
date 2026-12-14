@@ -94,6 +94,11 @@ def factory_standards(**kw: Any) -> str:
     from swarm import factory, modules  # noqa: PLC0415
 
     parts = [factory.standards_section()]
+    state = kw.get("state")
+    if state is not None and getattr(state, "run_dir", None):
+        from swarm import branches  # noqa: PLC0415
+
+        parts.append(branches.prompt_section(state.run_dir))
     reg = modules.load()
     parts.append(reg.prompt_text(**kw))
     return "\n\n".join(p for p in parts if p and p.strip())

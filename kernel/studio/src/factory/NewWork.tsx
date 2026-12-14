@@ -6,10 +6,8 @@ import clsx from "clsx";
 import { ChevronDown, ChevronRight, Play } from "lucide-react";
 import { api, type TeamSpec } from "../lib/api";
 import { v, type Workflow } from "../lib/v";
-import { useSystem } from "../modules/registry";
-import {
-  Button, Callout, Card, ErrorNote, Field, Input, Loading, Page, PageHeader, Section, Segmented, Select, Skeleton, Textarea, Toggle, useToast,
-} from "../ds";
+import { useSystem, useFeatures } from "../modules/registry";
+import { Button, Callout, Card, ErrorNote, Field, Input, Loading, Page, PageHeader, Section, Segmented, Select, Skeleton, Textarea, Toggle, useToast } from "../ds";
 import { roleName, stepName } from "./parts/work-bits";
 
 const NONE = "__none__";
@@ -34,6 +32,8 @@ export default function NewWork() {
   const [title, setTitle] = useState("");
   const [onLimit, setOnLimit] = useState<"" | "wait" | "exit">("");
   const [advanced, setAdvanced] = useState(false);
+  const has = useFeatures();
+  const [ownBranch, setOwnBranch] = useState(true);
   const [tried, setTried] = useState(false);
 
   const list = workflows.data ?? [];
@@ -91,6 +91,7 @@ export default function NewWork() {
       return api.launch({
         team_id: needsTeam ? teamId : null, process_id: kind === "process" ? choice : null, harness_id: kind === "pipeline" ? choice : undefined,
         workspace: ws.trim(), inputs: inp, on_limit: onLimit || null, title: title.trim() || (kind === "pipeline" && !task.trim() ? wf?.name : null) || null,
+        isolation: has("branches") && !leadHome ? (ownBranch ? "branch" : "none") : null,
       });
     },
     onSuccess: (d) => {
@@ -173,6 +174,12 @@ export default function NewWork() {
 
           <Section title="Where">
             <WorkspaceField value={ws} onChange={setWorkspace} workspaces={factory?.workspaces ?? []} leadHome={leadHome} error={err("workspace", "Say which folder to work in.")} />
+            {has("branches") && !leadHome && (
+              <div className="mt-1">
+                <Toggle checked={ownBranch} onChange={setOwnBranch} label="Work on its own branch"
+                  description={ownBranch ? "A separate worktree and branch; your checkout is untouched. Merge it or open a pull request when it is done." : "Directly in the workspace, on whatever is checked out there."} />
+              </div>
+            )}
           </Section>
 
           <div className="mb-8">

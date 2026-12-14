@@ -30,6 +30,8 @@ from pydantic import BaseModel, Field
 # Kernel capabilities a factory can switch off. They stay in the kernel (they are woven
 # through the runner) and are enabled by the modules of the same name.
 KERNEL_FEATURES = ("standing_agents", "backlog", "schedules", "slack", "connectors", "chat", "recipes")
+# Opt-in features: off unless a module switches them on (never on by default for the bare kernel).
+OPTIONAL_FEATURES = ("branches",)
 
 
 def root() -> Path:

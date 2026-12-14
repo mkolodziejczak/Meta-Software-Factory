@@ -570,6 +570,9 @@ class LaunchRun(BaseModel):
     run_id: str | None = None
     title: str | None = None
     continues: str | None = None
+    # "branch": work on its own git branch/worktree; "none": in place; None: the factory's default
+    # (branch when the factory has the `branches` feature).
+    isolation: str | None = None
 
 
 def _is_chat(row: dict[str, Any]) -> bool:
@@ -700,7 +703,21 @@ def _launch(body: LaunchRun, on_done: Any = None) -> dict[str, Any]:
     if not ws.exists():
         raise HTTPException(422, f"workspace does not exist: {ws}")
     prefix = (body.team_id or body.harness_id or "RUN").upper().replace("_", "")[:6]
-    state = create_run(spec, hdir, workspace=ws, inputs=body.inputs, runs_root=RUNS_DIR, run_id=body.run_id or f"{prefix}-{__import__('uuid').uuid4().hex[:8].upper()}")
+    run_id = body.run_id or f"{prefix}-{__import__('uuid').uuid4().hex[:8].upper()}"
+    from swarm import branches as branches_mod  # noqa: PLC0415
+
+    plan = None
+    use_branch = body.isolation == "branch" or (body.isolation is None and factory_mod.has("branches") and not lead_home(spec) and not body.continues)
+    if use_branch:
+        try:
+            plan = branches_mod.prepare(ws, run_id, body.title or _title_from(body.inputs) or "")
+        except branches_mod.BranchError as exc:
+            raise HTTPException(422, f"could not create the work branch: {exc}") from exc
+        if plan is not None:
+            ws = plan.workspace
+    state = create_run(spec, hdir, workspace=ws, inputs=body.inputs, runs_root=RUNS_DIR, run_id=run_id)
+    if plan is not None:
+        branches_mod.save(state.run_dir, plan)
     state.update(team_id=body.team_id or (f"agent:{body.agent_id}" if body.agent_id else None), process_id=body.process_id, title=body.title or _title_from(body.inputs), continues=body.continues)
     problems = prepare_inputs(spec, state)
     if problems:

@@ -45,6 +45,8 @@ class Settings(BaseModel):
     budget_day_usd: float = Field(default=0, ge=0, description="Spending limit per day (studio timezone); 0 = none")
     budget_week_usd: float = Field(default=0, ge=0, description="Spending limit per week, Monday to Sunday; 0 = none")
     budget_action: str = Field(default="pause", description="At a limit: pause (ask to continue), stop, or alert")
+    budget_workflows: dict[str, float] = Field(default_factory=dict, description="Per-run limits for particular workflows (id -> dollars)")
+    budget_warn_pct: int = Field(default=80, ge=0, le=100, description="Warn at this share of a limit; 0 = never")
     question_timeout_h: int = Field(default=24, ge=0, le=720, description="Fail a run parked on an unanswered question after this long; 0 = wait forever")
 
 
