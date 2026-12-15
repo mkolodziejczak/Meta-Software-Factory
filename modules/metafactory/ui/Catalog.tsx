@@ -2,13 +2,13 @@
 // factory, who uses it, and its files (viewable and editable).
 
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Search } from "lucide-react";
 import {
-  Badge, Button, Callout, Card, CodeBlock, Dialog, EmptyState, ErrorNote, Fact, Input, Loading, Markdown, Page, PageHeader, Section,
-  Segmented, Textarea, humanize, plural, useToast,
+  Badge, Button, Callout, Card, Checkbox, CodeBlock, Dialog, EmptyState, ErrorNote, Fact, Field, Input, Loading, Markdown, Page, PageHeader, Section,
+  Segmented, Select, Textarea, humanize, plural, useToast,
 } from "@kernel/ds";
 import { mf, type ModuleSpec } from "./mf";
 import { Diamond } from "./common";
@@ -17,6 +17,7 @@ export function CatalogPage() {
   const q = useQuery({ queryKey: ["mf-catalog"], queryFn: mf.catalog });
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState("all");
+  const [creating, setCreating] = useState(false);
   if (q.isError) return <Page><ErrorNote error={q.error} retry={() => q.refetch()} /></Page>;
   const d = q.data;
   const s = search.trim().toLowerCase();
@@ -25,7 +26,12 @@ export function CatalogPage() {
   const cats = (d?.categories ?? []).filter((c) => cat === "all" || c.id === cat).map((c) => ({ ...c, modules: c.modules.filter(match) })).filter((c) => c.modules.length);
   return (
     <Page wide>
-      <PageHeader title="Catalog" description={d ? `${plural(total, "module")} in ${d.categories.length} categories: everything a factory is built from. Open one to see what it does to a factory and to edit its files.` : " "} />
+      <PageHeader
+        title="Catalog"
+        description={d ? `${plural(total, "module")} in ${d.categories.length} categories: everything a factory is built from. Open one to see what it does to a factory and to edit its files.` : " "}
+        actions={<Button onClick={() => setCreating(true)}>New module</Button>}
+      />
+      <NewModuleDialog open={creating} onClose={() => setCreating(false)} />
       {!d ? <Loading rows={6} /> : (
         <>
           {Object.keys(d.problems).length > 0 && (
@@ -253,5 +259,78 @@ function Files({ id, files, version, onBump }: { id: string; files: string[]; ve
         </div>
       </div>
     </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// New module: a valid skeleton with working examples of the parts asked for
+// ---------------------------------------------------------------------------
+
+const CATEGORIES: { id: string; label: string; prefix: string }[] = [
+  { id: "workflow", label: "Workflow", prefix: "workflow-" }, { id: "quality-gate", label: "Quality check", prefix: "gate-" },
+  { id: "integration", label: "Integration", prefix: "integration-" }, { id: "ux", label: "App view", prefix: "ux-" },
+  { id: "feature", label: "Feature", prefix: "feature-" }, { id: "extra", label: "Extra", prefix: "extra-" },
+  { id: "autonomy", label: "Autonomy", prefix: "autonomy-" }, { id: "stack", label: "Stack", prefix: "stack-" },
+  { id: "shape", label: "Shape", prefix: "shape-" }, { id: "situation", label: "Situation", prefix: "situation-" },
+];
+const PART_INFO: { id: string; label: string; hint: string }[] = [
+  { id: "rules", label: "Rules", hint: "standards every agent follows" },
+  { id: "skill", label: "Skill", hint: "guidance for plain coding-agent sessions" },
+  { id: "process", label: "Workflow", hint: "steps a team works through" },
+  { id: "pipeline", label: "Pipeline", hint: "fixed phases of agents and checks" },
+  { id: "gate", label: "Check", hint: "a script that passes or fails the work" },
+  { id: "engine", label: "Engine code", hint: "API routes and a factory command" },
+  { id: "ui", label: "App page", hint: "a page in the factory's app" },
+];
+const DEFAULT_PARTS: Record<string, string[]> = {
+  workflow: ["rules", "process"], "quality-gate": ["gate"], integration: ["rules", "skill", "engine"], ux: ["engine", "ui"],
+};
+
+function NewModuleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const [category, setCategory] = useState("workflow");
+  const [name, setName] = useState("");
+  const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
+  const [parts, setParts] = useState<string[]>(DEFAULT_PARTS.workflow);
+  useEffect(() => { if (open) { setName(""); setTitle(""); setSummary(""); } }, [open]);
+  const prefix = CATEGORIES.find((c) => c.id === category)?.prefix ?? "";
+  const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const id = slug.startsWith(prefix) ? slug : prefix + slug;
+  const create = useMutation({
+    mutationFn: () => mf.newModule({ id, category, title: title.trim(), summary: summary.trim(), parts }),
+    onSuccess: (r) => {
+      toast(`Created ${r.id}`, "pass");
+      qc.invalidateQueries({ queryKey: ["mf-catalog"] });
+      onClose();
+      nav(`/meta/catalog/${r.id}`);
+    },
+    onError: (e) => toast(String((e as Error).message), "fail"),
+  });
+  return (
+    <Dialog open={open} onClose={onClose} width={620} title="New module"
+      description="Creates the module's folder with a valid module.yaml, a working example of each part you choose, and a test. Replace the examples with the real content on the module's page or in your editor."
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!slug || !parts.length} busy={create.isPending} onClick={() => create.mutate()}>Create module</Button></>}>
+      <Field label="Category" htmlFor="nm-cat">
+        <Select id="nm-cat" value={category} onChange={(e) => { setCategory(e.target.value); setParts(DEFAULT_PARTS[e.target.value] ?? ["rules"]); }}>
+          {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </Select>
+      </Field>
+      <Field label="Name" htmlFor="nm-name" hint={slug ? <>Its id will be <span className="font-mono">{id}</span>.</> : "Lowercase words; the category prefix is added."}>
+        <Input id="nm-name" value={name} placeholder="release-notes" onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="Title" htmlFor="nm-title"><Input id="nm-title" value={title} placeholder="Release notes" onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Field label="Summary" htmlFor="nm-sum" hint="One sentence: what a factory gets from it."><Input id="nm-sum" value={summary} onChange={(e) => setSummary(e.target.value)} /></Field>
+      <Field label="Start with">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {PART_INFO.map((p) => (
+            <Checkbox key={p.id} checked={parts.includes(p.id)} onChange={(on) => setParts((x) => (on ? [...x, p.id] : x.filter((y) => y !== p.id)))}
+              label={<span>{p.label}<span className="ml-1.5 text-ink-3">{p.hint}</span></span>} />
+          ))}
+        </div>
+      </Field>
+    </Dialog>
   );
 }

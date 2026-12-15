@@ -194,6 +194,21 @@ class UpgradeBody(BaseModel):
     prefer: str | None = None
 
 
+class ChangeBody(BaseModel):
+    add: list[str] = []
+    remove: list[str] = []
+    answers: dict[str, dict[str, Any]] = {}
+    prefer: str | None = None
+
+
+class NewModuleBody(BaseModel):
+    id: str
+    category: str
+    title: str = ""
+    summary: str = ""
+    parts: list[str] = []
+
+
 class FilesBody(BaseModel):
     files: list[str] = []
 
@@ -305,6 +320,33 @@ def register(ctx) -> None:
         prefer = body.prefer if body.prefer in ("local", "upstream") else None
         return _job("upgrade", lambda log: m.lifecycle.upgrade(path, prefer=prefer, log=log), target=key,
                     title="Upgrade" + (" preferring local changes" if prefer == "local" else " preferring the catalog" if prefer else ""))
+
+    @r.post("/factories/{key}/change/plan")
+    def factory_change_plan(key: str, body: ChangeBody) -> dict[str, Any]:
+        """What adding/removing these modules would do, with a preview of the resulting factory."""
+        e = _entry(key)
+        m = msf()
+        try:
+            plan = m.lifecycle.plan_change(Path(e["path"]), add=body.add, remove=body.remove, answers=body.answers, catalog=_catalog())
+        except m.lifecycle.ChangeError as exc:
+            return {"ok": False, "error": str(exc)}
+        try:
+            plan["preview"] = pv.preview(plan["profile"])
+        except Exception as exc:  # noqa: BLE001 — the plan stands without its preview
+            plan["preview_error"] = str(exc)
+        return {"ok": True, **plan}
+
+    @r.post("/factories/{key}/change")
+    def factory_change(key: str, body: ChangeBody) -> dict[str, Any]:
+        e = _entry(key)
+        m = msf()
+        path = Path(e["path"])
+        if (j := _busy(key)) is not None:
+            return j
+        prefer = body.prefer if body.prefer in ("local", "upstream") else None
+        what = ", ".join([f"add {x}" for x in body.add] + [f"remove {x}" for x in body.remove]) or "change modules"
+        return _job("change", lambda log: m.lifecycle.change(path, add=body.add, remove=body.remove, answers=body.answers, prefer=prefer, log=log),
+                    target=key, title=f"Change modules: {what}")
 
     @r.post("/factories/{key}/harvest")
     def factory_harvest(key: str, body: FilesBody) -> dict[str, Any]:
@@ -436,6 +478,16 @@ def register(ctx) -> None:
         f.write_text(body.content, encoding="utf-8")
         cat = _catalog()
         return {"saved": path, "problems": cat.problems.get(mid), "version": cat.modules[mid].spec.version if mid in cat.modules else None}
+
+    @r.post("/catalog/new")
+    def new_catalog_module(body: NewModuleBody) -> dict[str, Any]:
+        msf()
+        from msf.scaffold import ScaffoldError, new_module  # noqa: PLC0415
+
+        try:
+            return new_module(body.id, category=body.category, title=body.title, summary=body.summary, parts=body.parts or None)
+        except ScaffoldError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @r.post("/catalog/{mid}/bump")
     def bump_module(mid: str, body: BumpBody) -> dict[str, Any]:

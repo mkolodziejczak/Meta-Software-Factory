@@ -226,7 +226,16 @@ A factory is laid out like the kernel, so the engine finds everything relative t
    `main`: git's three-way merge keeps local changes and brings in new ones. Real conflicts are
    reported and the merge undone; re-run preferring `local` or `upstream`, or merge by hand.
    The studio is rebuilt and the engine environment synced when they changed.
-7. **Harvest**: `factory harvest` (or the metafactory) lists `upstream..main`, traces each file
+7. **Change modules**: `factory change --add X --remove Y` (or **Change modules** on the factory's
+   page in the metafactory, with the same picker, questions and live preview as New factory)
+   edits the profile in `factory.lock` the way the choice would have been made at generation
+   (a selector field, an explicit module, or an `exclude` for one the project's shape or stack
+   pulled in), resolves it (dependencies come along or go), and then works exactly like upgrade:
+   regenerate onto `upstream`, three-way merge into `main`. Local changes stay; a removed module's
+   files go unless the factory changed them, which is reported as a conflict (keep local or take
+   the catalog's). `--dry-run` shows the plan: modules in and out, features switched, questions
+   that still need answers.
+8. **Harvest**: `factory harvest` (or the metafactory) lists `upstream..main`, traces each file
    through `factory.lock` to its origin (kernel file, module file, template, generated, new),
    and classifies it. Project knowledge never leaves the factory. Chosen kernel/module changes are
    applied to the catalog on a new branch in a separate worktree (three-way merged against the
@@ -245,7 +254,7 @@ uv run factory run --team software --process tdd --input task="…"
 uv run factory interactive claude   # render roles/skills/standards for plain CLI sessions (§9)
 uv run factory gate regression_floor   # any gate, by hand
 uv run factory doctor [--fix] [--install-hook]
-uv run factory upgrade | harvest
+uv run factory upgrade | harvest | change --add <module> --remove <module>
 ```
 
 Requirements on the machine: Python 3.12+ with uv, and at least one coding-agent CLI. Node is

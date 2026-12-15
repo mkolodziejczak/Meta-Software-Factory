@@ -89,12 +89,20 @@ def upgrade(factory: Path, *, dry_run: bool = False, prefer: str | None = None, 
         return {"status": "up-to-date", "drift": d}
     if dry_run:
         return {"status": "dry-run", "drift": d}
+    res = _regenerate(factory, profile, catalog, event="upgrade", prefer=prefer, rebuild=rebuild, log=log)
+    return {**res, "drift": d}
+
+
+def _regenerate(factory: Path, profile: Profile, catalog: Catalog, *, event: str, prefer: str | None, rebuild: bool, log=print,
+                extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Generate `profile` onto the factory's `upstream` branch and merge it into `main` (three-way:
+    local changes kept). Shared by upgrade (same profile, newer catalog) and change (new profile)."""
     branch = gitops.git(factory, "rev-parse", "--abbrev-ref", "HEAD").strip()
     if branch != "main":
-        return {"status": "error", "error": f"the factory is on branch {branch!r}; upgrade works from main"}
-    if gitops.commit_all(factory, "Local changes before upgrade"):
+        return {"status": "error", "error": f"the factory is on branch {branch!r}; this works from main"}
+    if gitops.commit_all(factory, f"Local changes before {event}"):
         log("committed local changes on main")
-    tmp = Path(tempfile.mkdtemp(prefix="msf-upgrade-"))
+    tmp = Path(tempfile.mkdtemp(prefix=f"msf-{event}-"))
     try:
         fresh = tmp / "f"
         log("generating the new version …")
@@ -109,23 +117,32 @@ def upgrade(factory: Path, *, dry_run: bool = False, prefer: str | None = None, 
                     dst = factory / src.relative_to(fresh)
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(src, dst)
-            message = f"Upgrade: kernel {res.lock.kernel['version']}+{res.lock.kernel['hash']}; " + ", ".join(f"{m['id']} {m['version']}" for m in res.lock.modules)
+            if event == "upgrade":
+                message = f"Upgrade: kernel {res.lock.kernel['version']}+{res.lock.kernel['hash']}; " + ", ".join(f"{m['id']} {m['version']}" for m in res.lock.modules)
+            else:
+                added = (extra or {}).get("added") or []
+                removed = (extra or {}).get("removed") or []
+                message = "Change modules: " + "; ".join(x for x in (f"added {', '.join(added)}" if added else "", f"removed {', '.join(removed)}" if removed else "") if x) or "Change modules"
             changed = gitops.commit_all(factory, message)
         finally:
             gitops.git(factory, "checkout", "-q", "-f", "main")
         if not changed:
-            return {"status": "up-to-date", "drift": d}
-        old_studio = gitops.git(factory, "diff", "--name-only", "main", "upstream", "--", "studio/", "engine/pyproject.toml").split()
+            return {"status": "up-to-date"}
+        touched = gitops.git(factory, "diff", "--name-only", "main", "upstream", "--", "studio/", "engine/pyproject.toml", "modules/").split()
         args = ["merge", "--no-edit", "upstream"] + (["-X", "ours" if prefer == "local" else "theirs"] if prefer in ("local", "upstream") else [])
         merged = gitops.git(factory, *args, check=False)
         conflicts = [line.split()[-1] for line in gitops.git(factory, "diff", "--name-only", "--diff-filter=U").splitlines() if line.strip()]
+        if conflicts and prefer in ("local", "upstream"):
+            conflicts = _settle(factory, prefer)
         if conflicts:
             gitops.git(factory, "merge", "--abort", check=False)
-            return {"status": "conflicts", "conflicts": conflicts, "hint": "re-run with prefer='local' or prefer='upstream', or merge `upstream` into `main` by hand in the factory folder", "detail": merged[-1500:]}
-        _changelog(factory, {"event": "upgrade", "kernel": res.lock.kernel, "modules": res.lock.modules})
-        gitops.commit_all(factory, "Changelog: upgrade")
+            return {"status": "conflicts", "conflicts": conflicts,
+                    "hint": "re-run preferring the factory's local versions or the catalog's, or merge `upstream` into `main` by hand in the factory folder",
+                    "detail": merged[-1500:]}
+        _changelog(factory, {"event": event, "kernel": res.lock.kernel, "modules": res.lock.modules, **(extra or {})})
+        gitops.commit_all(factory, f"Changelog: {event}")
         rebuilt = None
-        if rebuild and any(p.startswith("studio/") for p in old_studio):
+        if rebuild and any(p.startswith("studio/") for p in touched):
             log("rebuilding the studio …")
             try:
                 studio.build(factory, log=log)
@@ -133,15 +150,164 @@ def upgrade(factory: Path, *, dry_run: bool = False, prefer: str | None = None, 
             except studio.StudioBuildError as exc:
                 rebuilt = f"failed: {exc}"
         synced = None
-        if "engine/pyproject.toml" in old_studio and shutil.which("uv"):
+        if "engine/pyproject.toml" in touched and shutil.which("uv"):
             proc = subprocess.run(["uv", "sync", "--quiet"], cwd=factory / "engine", capture_output=True, text=True, check=False)
             synced = proc.returncode == 0
         from msf.generate import record  # noqa: PLC0415
 
         record(factory, res, None)
-        return {"status": "upgraded", "drift": d, "studio_rebuilt": rebuilt, "engine_synced": synced}
+        restart = any(p.startswith("modules/") for p in touched) or any(p.startswith("studio/") for p in touched)
+        return {"status": "upgraded" if event == "upgrade" else "changed", "studio_rebuilt": rebuilt, "engine_synced": synced,
+                "restart_needed": restart}
     finally:
         rmtree(tmp)
+
+
+def _settle(factory: Path, prefer: str) -> list[str]:
+    """Resolve what `-X ours/theirs` cannot: a file deleted on one side and changed on the other
+    (a removed module's file the factory edited). Returns what is still unresolved."""
+    status = gitops.git(factory, "status", "--porcelain").splitlines()
+    for line in status:
+        code, path = line[:2], line[3:].strip().strip('"')
+        if code not in ("UD", "DU", "UU", "AA", "AU", "UA", "DD"):
+            continue
+        ours_deleted, theirs_deleted = code in ("DU", "DD"), code in ("UD", "DD")
+        keep_side = "--ours" if prefer == "local" else "--theirs"
+        deleted_on_kept_side = ours_deleted if prefer == "local" else theirs_deleted
+        if deleted_on_kept_side:
+            gitops.git(factory, "rm", "-q", "--", path, check=False)
+        else:
+            gitops.git(factory, "checkout", keep_side, "--", path, check=False)
+            gitops.git(factory, "add", "--", path, check=False)
+    left = [line.split()[-1] for line in gitops.git(factory, "diff", "--name-only", "--diff-filter=U").splitlines() if line.strip()]
+    if not left:
+        gitops.git(factory, "commit", "-q", "--no-edit", check=False)
+    return left
+
+
+# ---------------------------------------------------------------------------
+# Change modules: add or remove modules of an existing factory
+# ---------------------------------------------------------------------------
+
+# Profile fields that select modules, and the id prefix of what they select (see catalog.SELECTORS).
+_SELECTOR_FIELDS = {"workflow-": "workflows", "gate-": "gates", "integration-": "integrations", "ux-": "ux", "feature-": "features", "extra-": "extras"}
+
+
+class ChangeError(Exception):
+    pass
+
+
+def changed_profile(profile: Profile, catalog: Catalog, *, add: list[str] | None = None, remove: list[str] | None = None,
+                    answers: dict[str, dict[str, Any]] | None = None) -> Profile:
+    """The profile with modules added/removed the way a person would have chosen them in New factory.
+    Raises ChangeError with a plain reason when a module is unknown, required by another, or cannot go."""
+    data = profile.model_dump(mode="json")
+    current = {m.id for m in catalog.resolve(profile)}
+    for mid in add or []:
+        if mid not in catalog.modules:
+            raise ChangeError(f"there is no module {mid!r} in the catalog")
+        spec = catalog.get(mid).spec
+        if spec.category in ("core", "metafactory"):
+            raise ChangeError(f"{mid} is not something a factory adds or removes")
+        if mid in data.get("exclude", []):
+            data["exclude"].remove(mid)
+        if mid in current:
+            continue
+        if mid == "autonomy-approvals" and not data.get("approvals"):
+            data["approvals"] = ["plan", "before-merge"]
+            continue
+        field = next((f for p, f in _SELECTOR_FIELDS.items() if mid.startswith(p)), None)
+        name = mid.split("-", 1)[1] if field else None
+        if field and name not in data.get(field, []):
+            data.setdefault(field, []).append(name)
+        elif not field and mid not in data.get("modules", []):
+            data.setdefault("modules", []).append(mid)
+    for mid in remove or []:
+        if mid not in current:
+            raise ChangeError(f"{mid} is not in this factory")
+        spec = catalog.get(mid).spec
+        if spec.category in ("core", "metafactory"):
+            raise ChangeError(f"{mid} is part of every factory and cannot be removed")
+        field = next((f for p, f in _SELECTOR_FIELDS.items() if mid.startswith(p)), None)
+        name = mid.split("-", 1)[1] if field else None
+        removed = False
+        if field and name in data.get(field, []):
+            data[field].remove(name)
+            removed = True
+        if mid in data.get("modules", []):
+            data["modules"].remove(mid)
+            removed = True
+        if mid == "autonomy-approvals" and data.get("approvals"):
+            data["approvals"] = []
+            removed = True
+        if not removed and mid not in data.get("exclude", []):
+            # Chosen by the project itself (its shape, stack or situation), or pulled in by another module.
+            data.setdefault("exclude", []).append(mid)
+    for mid, vals in (answers or {}).items():
+        data.setdefault("answers", {}).setdefault(mid, {}).update(vals)
+    new = Profile.model_validate(data)
+    try:
+        catalog.resolve(new)
+    except Exception as exc:  # noqa: BLE001 — CatalogError: say it plainly
+        raise ChangeError(str(exc)) from exc
+    return new
+
+
+def plan_change(factory: Path, *, add: list[str] | None = None, remove: list[str] | None = None,
+                answers: dict[str, dict[str, Any]] | None = None, catalog: Catalog | None = None) -> dict[str, Any]:
+    """What a change would do, without doing it: modules in and out (including ones pulled in or
+    dropped as dependencies), questions the new modules ask, features switched on or off."""
+    from msf.assemble import GenerateError, answers_for  # noqa: PLC0415
+
+    factory = factory.resolve()
+    catalog = catalog or Catalog.load()
+    lock = _lock(factory)
+    before_profile = Profile.model_validate(lock["profile"])
+    new = changed_profile(before_profile, catalog, add=add, remove=remove, answers=answers)
+    before = [m.id for m in catalog.resolve(before_profile)]
+    after_mods = catalog.resolve(new)
+    after = [m.id for m in after_mods]
+    added = [m for m in after if m not in before]
+    removed = [m for m in before if m not in after]
+    questions, missing = [], []
+    for m in after_mods:
+        if m.id not in added or not m.spec.questions:
+            continue
+        questions.append({"module": m.id, "title": m.spec.title, "questions": [q.model_dump(mode="json") for q in m.spec.questions],
+                          "answers": (new.answers or {}).get(m.id, {})})
+        try:
+            answers_for(m, new)
+        except GenerateError as exc:
+            missing.append(str(exc))
+    feats = lambda ids: sorted({f for i in ids for f in catalog.get(i).spec.kernel_features})  # noqa: E731
+    return {
+        "factory": str(factory), "before": before, "after": after, "added": added, "removed": removed,
+        "implied_added": [m for m in added if m not in (add or [])], "implied_removed": [m for m in removed if m not in (remove or [])],
+        "features_on": [f for f in feats(after) if f not in feats(before)], "features_off": [f for f in feats(before) if f not in feats(after)],
+        "questions": questions, "missing_answers": missing, "profile": new.model_dump(mode="json"),
+        "behind_catalog": drift(factory, catalog)["behind"],
+    }
+
+
+def change(factory: Path, *, add: list[str] | None = None, remove: list[str] | None = None, answers: dict[str, dict[str, Any]] | None = None,
+           prefer: str | None = None, rebuild: bool = True, catalog: Catalog | None = None, log=print) -> dict[str, Any]:
+    """Add/remove modules: regenerate with the changed profile and merge, keeping local changes.
+    A module's files the factory changed locally conflict on removal (reported; nothing applied)."""
+    factory = factory.resolve()
+    if not gitops.is_repo(factory):
+        return {"status": "error", "error": "the factory has no git repository of its own (generated with init_git=False?)"}
+    catalog = catalog or Catalog.load()
+    try:
+        plan = plan_change(factory, add=add, remove=remove, answers=answers, catalog=catalog)
+    except ChangeError as exc:
+        return {"status": "error", "error": str(exc)}
+    if plan["missing_answers"]:
+        return {"status": "needs-answers", **plan}
+    if not plan["added"] and not plan["removed"] and not answers:
+        return {"status": "up-to-date", **plan}
+    res = _regenerate(factory, Profile.model_validate(plan["profile"]), catalog, event="change", prefer=prefer, rebuild=rebuild, log=log,
+                      extra={"added": plan["added"], "removed": plan["removed"]})
+    return {**plan, **res}
 
 
 # ---------------------------------------------------------------------------

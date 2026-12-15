@@ -4,6 +4,34 @@ A module is a folder `modules/<id>/` in this repository. The metafactory combine
 the modules a profile selects into a factory (see [DESIGN.md](DESIGN.md)). This guide is the
 contract every module follows.
 
+## Starting a module
+
+Modules are plug-in: a folder that follows this contract is found by the catalog on its own. It
+shows up in the Catalog, in New factory (with its questions) and in the live preview; nothing is
+registered anywhere else. Start from a skeleton rather than a blank folder:
+
+```bash
+cd metafactory
+uv run msf new-module release-notes --category workflow --title "Release notes" \
+    --summary "Drafts release notes from finished work." --part rules --part process --part gate
+```
+
+or **New module** on the metafactory's Catalog page. It writes `modules/workflow-release-notes/`
+with a valid `module.yaml` and a working example of each part you ask for: `rules`, `skill`,
+`process` (a workflow), `pipeline`, `gate` (a check), `engine` (API routes and a `factory`
+command) and `ui` (an app page). It also writes `metafactory/tests/test_mod_release_notes.py`,
+which loads the module, generates a factory with it and composes its workflows. The skeleton passes
+from the start; replace the examples and keep the tests green. The category prefix is added to the
+id when missing. The metafactory's **New module** workflow does the same with an agent that also
+writes the content and verifies it.
+
+A module reaches factories in two ways: new factories pick it up when they select it, and existing
+factories add it with **Change modules** (below, and DESIGN.md §6).
+
+Limits: UI code uses only the libraries the kernel's studio has (React, the design system, charts,
+icons); engine code loads when the factory's server starts; a new *kind* of seam (a new step
+type, say) is a kernel change.
+
 ## Rules for all content
 
 1. **Universal.** A module serves every project that selects it. No project names, customer

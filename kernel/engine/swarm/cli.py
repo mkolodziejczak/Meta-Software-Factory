@@ -826,7 +826,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
 
 
 def cmd_lifecycle(args: argparse.Namespace) -> int:
-    """`factory upgrade` / `factory harvest`: done by the metafactory that generated this factory."""
+    """`factory upgrade` / `harvest` / `change`: done by the metafactory that generated this factory."""
     import shutil as _sh  # noqa: PLC0415
     import subprocess as _sp  # noqa: PLC0415
 
@@ -834,7 +834,7 @@ def cmd_lifecycle(args: argparse.Namespace) -> int:
 
     repo = (factory_mod.config().metafactory or {}).get("repo")
     if not repo or not (Path(repo) / "metafactory" / "pyproject.toml").exists():
-        print(f"this factory's metafactory is not reachable ({repo or 'not recorded'}); upgrade and harvest run from it", file=sys.stderr)
+        print(f"this factory's metafactory is not reachable ({repo or 'not recorded'}); upgrade, harvest and change run from it", file=sys.stderr)
         return 2
     uv = _sh.which("uv")
     if not uv:
@@ -986,7 +986,8 @@ def main(argv: list[str] | None = None) -> int:
     gt.set_defaults(fn=cmd_gate)
 
     for name, helptext in (("upgrade", "bring this factory to the metafactory's current kernel and modules (keeps local changes; --dry-run)"),
-                           ("harvest", "what this factory changed locally, mapped to the metafactory's catalog (--apply to propose it)")):
+                           ("harvest", "what this factory changed locally, mapped to the metafactory's catalog (--apply to propose it)"),
+                           ("change", "add or remove modules of this factory: --add MODULE / --remove MODULE (--dry-run first)")):
         lp = sub.add_parser(name, help=helptext)
         lp.add_argument("rest", nargs=argparse.REMAINDER)
         lp.set_defaults(fn=cmd_lifecycle)

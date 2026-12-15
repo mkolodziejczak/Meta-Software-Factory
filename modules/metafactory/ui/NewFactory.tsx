@@ -18,7 +18,7 @@ import {
 import { JobView, CheckList, Path, StartCommands, StepRail } from "./common";
 
 const STEPS = ["Project", "Identity", "Workspaces", "Modules", "Questions", "Coding agents", "Review"] as const;
-const PICKABLE = ["workflow", "quality-gate", "integration", "autonomy", "feature", "extra", "ux"];
+export const PICKABLE = ["workflow", "quality-gate", "integration", "autonomy", "feature", "extra", "ux"];
 const FROM_PROJECT = ["core", "shape", "stack", "situation"];
 const NAME_RE = /^[a-z][a-z0-9-]{0,63}$/;
 
@@ -430,7 +430,7 @@ function QuestionsStep({ r, p, set }: { r: Resolution | undefined; p: Profile; s
   );
 }
 
-function QuestionField({ q, value, onChange }: { q: Question; value: unknown; onChange: (v: unknown) => void }) {
+export function QuestionField({ q, value, onChange }: { q: Question; value: unknown; onChange: (v: unknown) => void }) {
   const v = value ?? q.default;
   const hint = q.help || undefined;
   if (q.kind === "bool") return <div className="mb-4"><Toggle checked={Boolean(v)} onChange={onChange} label={q.label} description={hint} /></div>;
@@ -455,7 +455,7 @@ function QuestionField({ q, value, onChange }: { q: Question; value: unknown; on
 // The live preview
 // ---------------------------------------------------------------------------
 
-function PreviewPanel({ preview, loading, titles, picks, error }: { preview?: Preview; loading: boolean; titles: Record<string, string>; picks: string[]; error: unknown }) {
+export function PreviewPanel({ preview, loading, titles, picks, error }: { preview?: Preview; loading: boolean; titles: Record<string, string>; picks: string[]; error: unknown }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const highlight = useMemo(() => new Set(picks), [picks]);
   const p = preview;

@@ -144,6 +144,72 @@ def cmd_harvest(args) -> int:
     return 0
 
 
+def _answers(pairs: list[str] | None) -> dict[str, dict]:
+    """--answer module.question=value (value parsed as YAML: numbers, true/false, [lists])."""
+    out: dict[str, dict] = {}
+    for pair in pairs or []:
+        key, sep, value = pair.partition("=")
+        mod, dot, q = key.partition(".")
+        if not sep or not dot:
+            raise SystemExit(f"--answer expects module.question=value, got {pair!r}")
+        out.setdefault(mod, {})[q] = yaml.safe_load(value)
+    return out
+
+
+def cmd_change(args) -> int:
+    from msf.lifecycle import ChangeError, change, plan_change  # noqa: PLC0415
+
+    path = Path(args.factory)
+    if args.dry_run:
+        try:
+            res = plan_change(path, add=args.add, remove=args.remove, answers=_answers(args.answer))
+        except ChangeError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        res.pop("profile", None)
+        if args.json:
+            _out(res, True)
+            return 0
+        print("would add:    " + (", ".join(res["added"]) or "nothing"))
+        print("would remove: " + (", ".join(res["removed"]) or "nothing"))
+        if res["implied_added"] or res["implied_removed"]:
+            print("  (as dependencies: " + ", ".join([f"+{m}" for m in res["implied_added"]] + [f"-{m}" for m in res["implied_removed"]]) + ")")
+        for f in res["features_on"]:
+            print(f"switches on:  {f}")
+        for f in res["features_off"]:
+            print(f"switches off: {f}")
+        for m in res["missing_answers"]:
+            print(f"needs an answer: {m}")
+        if res["behind_catalog"]:
+            print("note: the factory is also behind the catalog; the change brings it up to date too")
+        return 0 if not res["missing_answers"] else 1
+    res = change(path, add=args.add, remove=args.remove, answers=_answers(args.answer), prefer=args.prefer, log=lambda m: print(m, file=sys.stderr))
+    res.pop("profile", None)
+    _out(res, args.json)
+    return 0 if res.get("status") in ("changed", "up-to-date") else 1
+
+
+def cmd_new_module(args) -> int:
+    from msf.scaffold import ScaffoldError, new_module  # noqa: PLC0415
+
+    try:
+        res = new_module(args.id, category=args.category, title=args.title or "", summary=args.summary or "", parts=args.part or None)
+    except ScaffoldError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        _out(res, True)
+        return 0
+    print(f"created modules/{res['id']} ({', '.join(res['parts'])})")
+    for f in res["files"]:
+        print(f"  {f}")
+    print(f"  test: {Path(res['test']).name}")
+    print("next:")
+    for n in res["next"]:
+        print(f"  - {n}")
+    return 0
+
+
 def cmd_self(args) -> int:
     from msf.generate import generate, load_profile  # noqa: PLC0415
 
@@ -224,6 +290,26 @@ def main(argv: list[str] | None = None) -> int:
     hv.add_argument("--branch", default=None)
     hv.add_argument("--json", action="store_true")
     hv.set_defaults(fn=cmd_harvest)
+
+    ch = sub.add_parser("change", help="add or remove modules of an existing factory (keeps its local changes)")
+    ch.add_argument("factory")
+    ch.add_argument("--add", action="append", default=[], metavar="MODULE")
+    ch.add_argument("--remove", action="append", default=[], metavar="MODULE")
+    ch.add_argument("--answer", action="append", default=[], metavar="MODULE.QUESTION=VALUE", help="answers for the questions of added modules")
+    ch.add_argument("--prefer", choices=["local", "upstream"], default=None, help="on conflicts, keep the factory's version or take the catalog's")
+    ch.add_argument("--dry-run", action="store_true", help="show what would change")
+    ch.add_argument("--json", action="store_true")
+    ch.set_defaults(fn=cmd_change)
+
+    nm = sub.add_parser("new-module", help="create a new catalog module that is valid from the start")
+    nm.add_argument("id", help="module id; the category prefix is added when missing (e.g. 'release' -> 'workflow-release')")
+    nm.add_argument("--category", required=True, choices=["shape", "stack", "situation", "workflow", "quality-gate", "integration", "ux", "feature", "extra", "autonomy"])
+    nm.add_argument("--title", default=None)
+    nm.add_argument("--summary", default=None)
+    nm.add_argument("--part", action="append", choices=["rules", "skill", "process", "pipeline", "gate", "engine", "ui"],
+                    help="what to start with (repeatable); default depends on the category")
+    nm.add_argument("--json", action="store_true")
+    nm.set_defaults(fn=cmd_new_module)
 
     sf = sub.add_parser("self", help="generate the metafactory app itself into .metafactory/")
     sf.add_argument("--force", action="store_true", help="replace an existing .metafactory/")

@@ -2,6 +2,7 @@ import { Boxes, Cpu, GitMerge, Layers, Library, Plus } from "lucide-react";
 import type { StudioModule } from "@kernel/modules/types";
 import Portfolio from "./Portfolio";
 import FactoryPage from "./FactoryPage";
+import ChangeModules from "./ChangeModules";
 import NewFactory from "./NewFactory";
 import { CatalogPage, ModulePage } from "./Catalog";
 import Presets from "./Presets";
@@ -16,6 +17,7 @@ const mod: StudioModule = {
     { path: "/meta", component: Portfolio },
     { path: "/meta/factories", component: Portfolio },
     { path: "/meta/factories/:id", component: FactoryPage },
+    { path: "/meta/factories/:id/change", component: ChangeModules },
     { path: "/meta/new", component: NewFactory },
     { path: "/meta/catalog", component: CatalogPage },
     { path: "/meta/catalog/:id", component: ModulePage },

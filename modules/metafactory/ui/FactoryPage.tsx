@@ -230,7 +230,11 @@ function Modules({ f }: { f: FactoryDetail }) {
           {k?.behind ? <Badge tone="warn">Kernel changed since</Badge> : <Badge tone="pass">Same kernel</Badge>}
         </Card>
       </Section>
-      <Section title="Modules" description="The version each module had when the factory was generated or last upgraded, against the catalog now.">
+      <Section
+        title="Modules"
+        description="The version each module had when the factory was generated or last upgraded, against the catalog now."
+        actions={f.kind !== "metafactory" && f.git ? <Link to={`/meta/factories/${f.key}/change`}><Button tabIndex={-1}>Change modules</Button></Link> : undefined}
+      >
         <Card padded={false}>
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_110px_110px_150px] gap-x-4 border-b border-rule px-4 py-2.5 text-[12px] text-ink-3">
             <span>Module</span><span>Category</span><span>In factory</span><span>In catalog</span><span>Status</span>

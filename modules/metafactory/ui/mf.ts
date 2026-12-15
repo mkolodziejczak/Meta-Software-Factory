@@ -85,6 +85,18 @@ export interface UpgradeResult {
   incoming?: { path: string; change: "added" | "changed" | "removed"; origin?: string }[]; local?: string[]; overlap?: string[];
   conflicts?: string[]; hint?: string; detail?: string; studio_rebuilt?: boolean | string | null; engine_synced?: boolean | null;
 }
+export interface ChangeBody { add: string[]; remove: string[]; answers: Record<string, Record<string, unknown>>; prefer?: string | null }
+export interface ChangePlan {
+  ok: true; before: string[]; after: string[]; added: string[]; removed: string[]; implied_added: string[]; implied_removed: string[];
+  features_on: string[]; features_off: string[]; missing_answers: string[]; behind_catalog: boolean;
+  questions: { module: string; title: string; questions: Question[]; answers: Record<string, unknown> }[];
+  preview?: Preview; preview_error?: string;
+}
+export interface ChangeResult {
+  status: "changed" | "up-to-date" | "conflicts" | "error" | "needs-answers"; error?: string; added?: string[]; removed?: string[];
+  missing_answers?: string[]; conflicts?: string[]; hint?: string; studio_rebuilt?: boolean | string | null; restart_needed?: boolean;
+}
+export interface NewModuleResult { id: string; folder: string; files: string[]; test: string; parts: string[]; next: string[] }
 export interface HarvestApplyResult { branch?: string; worktree?: string; applied?: string[]; conflicts?: string[]; bumped?: string[]; note?: string; error?: string }
 export interface PresetItem { id: string; source: "preset" | "saved"; title: string; description: string; profile: Partial<Profile>; path?: string; updated_at?: string;
   summary: { ok: boolean; error?: string; modules?: number; situation?: string; workspaces?: { id: string; shape: string; stack: string[] }[]; workflows?: string[]; checks?: string[]; integrations?: string[]; autonomy?: string[]; features?: string[]; extras?: string[] } }
@@ -109,6 +121,8 @@ export const mf = {
   factory: (key: string) => api.module<FactoryDetail>(M, `/factories/${q(key)}`),
   changes: (key: string) => api.module<{ changes: LocalChange[]; summary: Record<string, number> }>(M, `/factories/${q(key)}/changes`),
   upgrade: (key: string, body: { dry_run?: boolean; prefer?: string | null }) => api.module<Job<UpgradeResult>>(M, `/factories/${q(key)}/upgrade`, post(body)),
+  changePlan: (key: string, body: ChangeBody) => api.module<ChangePlan | { ok: false; error: string }>(M, `/factories/${q(key)}/change/plan`, post(body)),
+  change: (key: string, body: ChangeBody) => api.module<Job<ChangeResult>>(M, `/factories/${q(key)}/change`, post(body)),
   harvestApply: (key: string, files: string[]) => api.module<Job<HarvestApplyResult>>(M, `/factories/${q(key)}/harvest`, post({ files })),
   validate: (key: string) => api.module<Job<{ passed: boolean; checks: CheckResult[] }>>(M, `/factories/${q(key)}/validate`, post({})),
   retire: (key: string) => api.module<{ retired: string }>(M, `/factories/${q(key)}/retire`, post({ confirm: key })),
@@ -118,6 +132,7 @@ export const mf = {
   module: (id: string) => api.module<ModuleDetailResponse>(M, `/catalog/${q(id)}`),
   file: (id: string, path: string) => api.module<{ path: string; content: string }>(M, `/catalog/${q(id)}/file?path=${q(path)}`),
   saveFile: (id: string, path: string, content: string) => api.module<{ saved: string; problems?: string | null; version?: string }>(M, `/catalog/${q(id)}/file?path=${q(path)}`, { method: "PUT", body: JSON.stringify({ content }) }),
+  newModule: (body: { id: string; category: string; title: string; summary: string; parts: string[] }) => api.module<NewModuleResult>(M, "/catalog/new", post(body)),
   bump: (id: string, part: "patch" | "minor" | "major") => api.module<{ from: string; to: string }>(M, `/catalog/${q(id)}/bump`, post({ part })),
 
   resolve: (profile: Profile) => api.module<Resolution>(M, "/profile/resolve", post({ profile })),

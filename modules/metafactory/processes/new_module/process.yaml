@@ -16,7 +16,7 @@ steps:
     assign: module engineer
   - id: implement
     title: Write it
-    instructions: The module engineer writes the module per the design.
+    instructions: The module engineer starts from the skeleton - `cd metafactory && uv run msf new-module <id> --category <category> --title "..." --summary "..." --part ...` (parts from the design - rules, skill, process, pipeline, gate, engine, ui) - then replaces every example with the real content per the design and keeps the generated tests/test_mod_<name>.py passing, extending it with the checks the design calls for.
     done_when: The module folder is complete and `uv run msf show <id>` lists what the design says.
     assign: module engineer
   - id: tests
